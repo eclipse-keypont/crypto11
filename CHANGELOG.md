@@ -95,8 +95,36 @@ All notable changes to crypto11 are documented in this file. For the full commit
   accepted any length, and an empty secret, from a token that did not return the value for
   instance, derived a fixed key anyone could compute.
 
+### Added
+
+- **Post-quantum ML-DSA** key generation and signing (ML-DSA-44/65/87, FIPS 204 /
+  PKCS#11 v3.2 `CKM_ML_DSA_KEY_PAIR_GEN` and `CKM_ML_DSA`) through `GenerateMLDSAKeyPair`,
+  `…WithLabel` and `…WithAttributes` (`mldsa.go`). ML-DSA needs **Go 1.27 or later**, because it
+  uses `crypto/mldsa`. With an older Go version, these functions and `MLDSASigner` do not exist,
+  the finders that return many keys skip ML-DSA keys, and the finders that return one key report
+  an error for them.
+- Keys are returned as `Signer`, are found again by the `FindKeyPair` and `FindPrivateKey`
+  families, and their public half is a `*mldsa.PublicKey`, so they work with
+  `x509.CreateCertificate` and `mldsa.Verify`. Only pure ML-DSA is signed: HashML-DSA and an
+  external mu (`crypto.MLDSAMu`) are refused. The context string of `mldsa.Options` is sent to
+  the token in `CK_SIGN_ADDITIONAL_CONTEXT`.
+- `Sign` asks for a hedged signature (`CKH_HEDGE_PREFERRED`), and a token can fall back to the
+  deterministic variant. The new `MLDSASigner` interface adds `SignHedge`
+  (`CKH_HEDGE_REQUIRED`, never falls back) and `SignDeterministic`
+  (`CKH_DETERMINISTIC_REQUIRED`).
+- As for the other signers, each ML-DSA signature is checked before it is returned: its length
+  must be an ML-DSA signature size, and it must verify under the public key when that key is
+  known. The public half of an ML-DSA key pair is verified against the private key, like the
+  other key types.
+- In FIPS 140-3 mode, ML-DSA needs the Go Cryptographic Module v1.26.0 or later.
+
 ### Changed
 
+- `go.mod` has no `toolchain` directive anymore. The CI workflows that pinned their Go version
+  through it (lint, gosec, CodeQL, govulncheck, fuzz, release and the SoftHSMv3 tests) read it
+  from `.go-version`. The SoftHSMv2 build and test job runs on a matrix of the latest stable Go
+  and Go 1.25.x, the minimum in `go.mod`, so the code that does not need Go 1.27, such as the
+  ML-DSA fallback, is also built and tested.
 - `Config.Path` must be absolute.
 - The finders no longer return a secret or private key with `CKA_PRIVATE = false` on a Context
   that logs in. Keys crypto11 generates are private by default. To find one that is not, pass
