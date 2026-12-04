@@ -7,6 +7,10 @@ demo/demo
 
 /vendor/
 
+# Go Workspaces
+go.work
+go.work.sum
+
 # Local test environment: holds a module path and a PIN. Copy .env.template to
 # .env and edit that; only the template is tracked.
 .env

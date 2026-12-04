@@ -140,6 +140,12 @@ func (c *Context) getKeyPair(session *pkcs11Session, privHandle *pkcs11.ObjectHa
 		return nil, 0, nil, nil, nil, fmt.Errorf("key id or label cannot both be empty")
 	}
 
+	// No Go type to return the key as: skip it before pairing, which would
+	// make a test signature with the key for nothing.
+	if keyType == pkcs11.CKK_ML_DSA && !mldsaSupported {
+		return nil, 0, nil, nil, nil, fmt.Errorf("%w: %X", errUnsupportedKeyType, keyType)
+	}
+
 	// Public key objects with the private key's CKA_ID and CKA_LABEL, then those that share only
 	// its CKA_ID. The search by CKA_ID alone needs an id: findKeys leaves an empty id and label
 	// out of the template, so for a label-only private key it would match every public key of
@@ -306,6 +312,13 @@ func (c *Context) makeKeyPair(session *pkcs11Session, privHandle *pkcs11.ObjectH
 		}
 
 		result.pubKey = pub
+		return result, certificate, nil
+
+	case pkcs11.CKK_ML_DSA:
+		result, err := makeMLDSAKeyPair(session, resultPkcs11PrivateKey, pubHandle, pub)
+		if err != nil {
+			return nil, nil, err
+		}
 		return result, certificate, nil
 
 	default:
@@ -646,7 +659,8 @@ func (c *Context) makePrivateKey(session *pkcs11Session, privHandle *pkcs11.Obje
 		resultPkcs11PrivateKey.checkKey = publicKeyFromInfo(session, *privHandle)
 		result := &pkcs11PrivateKeyEd25519{pkcs11PrivateKey: resultPkcs11PrivateKey}
 		return result, nil
-
+	case pkcs11.CKK_ML_DSA:
+		return makeMLDSAPrivateKey(session, resultPkcs11PrivateKey)
 	default:
 		return nil, fmt.Errorf("%w: %X", errUnsupportedKeyType, keyType)
 	}
@@ -810,6 +824,8 @@ func (c *Context) GetAttributes(key interface{}, attributes []AttributeType) (a 
 		handle, owner = k.handle, k.context
 	case *pkcs11PrivateKeyEd25519:
 		handle, owner = k.handle, k.context
+	case *pkcs11PrivateKeyMLDSA:
+		handle, owner = k.handle, k.context
 	case *pkcs11MLKEMKeyPair:
 		handle, owner = k.handle, k.context
 	case *SecretKey:
@@ -860,6 +876,8 @@ func (c *Context) GetPubAttributes(key interface{}, attributes []AttributeType) 
 	case *pkcs11PrivateKeyECDSA:
 		handle, owner = k.pubKeyHandle, k.context
 	case *pkcs11PrivateKeyEd25519:
+		handle, owner = k.pubKeyHandle, k.context
+	case *pkcs11PrivateKeyMLDSA:
 		handle, owner = k.pubKeyHandle, k.context
 	case *pkcs11MLKEMKeyPair:
 		handle, owner = k.pubKeyHandle, k.context

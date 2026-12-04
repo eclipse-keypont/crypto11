@@ -218,6 +218,10 @@ func (v *pairVerifier) probe(pub crypto.PublicKey) pairMatch {
 		if len(k) != ed25519.PublicKeySize || !ed25519.Verify(k, v.probeMsg, v.probeSig) {
 			return pairMismatch
 		}
+	case *mldsaPublicKey:
+		if err := verifyMLDSASignature(pub, v.probeMsg, v.probeSig); err != nil {
+			return pairMismatch
+		}
 	default:
 		if valid, ok := verifyDSASignature(pub, v.probeMsg, v.probeSig); !ok || !valid {
 			return pairMismatch
@@ -229,16 +233,27 @@ func (v *pairVerifier) probe(pub crypto.PublicKey) pairMatch {
 // sign makes the test signature. It reports false if the token will not sign, in which case
 // candidates are left unverified rather than rejected.
 func (v *pairVerifier) sign() bool {
-	var mechanism uint
-	msgLen := 32
+	var (
+		mechanism *pkcs11.Mechanism
+		msgLen    = 32
+	)
 	switch v.keyType {
 	case pkcs11.CKK_ECDSA:
-		mechanism = pkcs11.CKM_ECDSA
+		mechanism = pkcs11.NewMechanism(pkcs11.CKM_ECDSA, nil)
 	case pkcs11.CKK_EC_EDWARDS:
-		mechanism = pkcs11.CKM_EDDSA
+		mechanism = pkcs11.NewMechanism(pkcs11.CKM_EDDSA, nil)
+	case pkcs11.CKK_ML_DSA:
+		if !mldsaSupported {
+			return false
+		}
+		params, err := pkcs11.NewSignAdditionalContext(pkcs11.CKH_HEDGE_PREFERRED, nil)
+		if err != nil {
+			return false
+		}
+		mechanism = pkcs11.NewMechanismWithParams(pkcs11.CKM_ML_DSA, params)
 	case pkcs11.CKK_DSA:
 		// A digest as long as the subgroup order, as tokens expect for CKM_DSA.
-		mechanism, msgLen = pkcs11.CKM_DSA, 20
+		mechanism, msgLen = pkcs11.NewMechanism(pkcs11.CKM_DSA, nil), 20
 		if q := readAttributes(v.session, v.priv, pkcs11.CKA_SUBPRIME)[0]; len(bytes.TrimLeft(q, "\x00")) > 0 {
 			msgLen = len(bytes.TrimLeft(q, "\x00"))
 		}
@@ -249,7 +264,7 @@ func (v *pairVerifier) sign() bool {
 	if _, err := rand.Read(msg); err != nil {
 		return false
 	}
-	if err := v.session.ctx.SignInit(v.session.handle, pkcs11.NewMechanism(mechanism, nil), v.priv); err != nil {
+	if err := v.session.ctx.SignInit(v.session.handle, mechanism, v.priv); err != nil {
 		return false
 	}
 	sig, err := opResult(v.session.ctx.Sign(v.session.handle, msg))
@@ -271,6 +286,8 @@ func exportPublicKey(session *pkcs11Session, pubHandle pkcs11.ObjectHandle, keyT
 		return exportECDSAPublicKey(session, pubHandle)
 	case pkcs11.CKK_EC_EDWARDS:
 		return exportEd25519PublicKey(session, pubHandle)
+	case pkcs11.CKK_ML_DSA:
+		return exportMLDSAPublicKey(session, pubHandle)
 	default:
 		return nil, fmt.Errorf("%w: %X", errUnsupportedKeyType, keyType)
 	}

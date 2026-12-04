@@ -14,10 +14,20 @@
 //
 // # Key Generation and Usage
 //
-// There is support for generating DSA, RSA, ECDSA and Ed25519 keys. These keys
-// can be found later using FindKeyPair. All four key types implement
+// There is support for generating DSA, RSA, ECDSA, Ed25519 and ML-DSA keys.
+// These keys can be found later using FindKeyPair. All five key types implement
 // the crypto.Signer interface and the RSA keys also implement crypto.Decrypter.
 // Ed25519 keys need a token that implements PKCS#11 v3.0's CKM_EDDSA.
+//
+// ML-DSA keys (FIPS 204: ML-DSA-44, ML-DSA-65 and ML-DSA-87) need Go 1.27 or
+// later, because they use crypto/mldsa, and a token that implements PKCS#11
+// v3.2's CKM_ML_DSA. When crypto11 is built with an older Go version,
+// GenerateMLDSAKeyPair, its variants and MLDSASigner do not exist. The finders
+// that return many keys then skip ML-DSA keys on the token, and the finders
+// that return one key report an error for them. The public key of an ML-DSA
+// key is a *mldsa.PublicKey. Only pure ML-DSA is supported: HashML-DSA and an
+// external mu (crypto.MLDSAMu) are refused. To select the hedged or the
+// deterministic signing variant, type-assert the key to MLDSASigner.
 //
 // RSA keys obtained through FindKeyPair will need a type assertion to be
 // used for decryption. Assert either crypto.Decrypter or SignerDecrypter, as you
