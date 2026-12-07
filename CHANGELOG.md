@@ -3,6 +3,36 @@
 All notable changes to crypto11 are documented in this file. For the full commit-level history see
 [GitHub Releases](https://github.com/eclipse-keypont/crypto11/releases).
 
+## v2.0.2 — pkcs11-go v1.4.2, 32-bit builds and an architecture matrix
+
+### Fixed
+
+- The module builds on 32-bit targets (`linux/386`, `linux/arm`), and so does its
+  test binary. The minimum requirement is now
+  [`pkcs11-go` v1.4.2](https://github.com/eclipse-keypont/pkcs11-go/releases/tag/v1.4.2),
+  which fixed four `CK_ULONG`-to-`size_t` conversions in its cgo shim that fail to
+  compile under ILP32 only (`pkcs11-go#58`). Two tests passed a vendor constant
+  larger than `math.MaxInt32` to an `int` parameter — `CryptoUser` and
+  `CKM_VENDOR_DEFINED` — which a 32-bit compiler rejects; they now go through a
+  `uint32` variable, so the same paths run on every width.
+- `NOTICE.md` points at the `pkcs11-go` v1.4.2 licence URL.
+
+### Changed
+
+- CI builds `linux/386` (and runs the unit tests on it), `linux/arm` (armv7),
+  `linux/arm64`, `linux/riscv64` and `linux/s390x` (big-endian), and vets and
+  builds on both the Apple silicon and the Intel macOS image. The 386 tests run
+  against a 32-bit SoftHSMv2 from apt: a 32-bit test binary cannot load the 64-bit
+  module the amd64 job builds.
+
+### Known limitation on 32-bit targets
+
+- `Config.UserType` and the `mech` parameter of `SecretKey.NewHMAC` are `int`, so
+  values above `math.MaxInt32` — `CryptoUser` (`0x80000001`) and
+  `CKM_VENDOR_DEFINED` (`0x80000000`) — cannot be written as plain constants
+  there. Widening those parameters to `uint` would change the API; callers that
+  need them on a 32-bit target can convert through a `uint32` variable.
+
 ## v2.0.1 — pkcs11-go v1.4.1, a Close that returns without a collector run, and a checked encapsulator ciphertext
 
 ### Fixed

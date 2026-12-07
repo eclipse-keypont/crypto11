@@ -321,6 +321,12 @@ func TestHmacInfoSizesMatchDigests(t *testing.T) {
 func TestNewHMACRejectsInvalidLength(t *testing.T) {
 	// The length is checked before a session is taken, so no token is needed.
 	key := &SecretKey{}
+	// CKM_VENDOR_DEFINED is 0x80000000, which does not fit an int on a 32-bit
+	// target, and int(uint32(...)) is still a constant expression the compiler
+	// rejects there. Go through a variable: NewHMAC only looks the value up in
+	// hmacInfos, so the wrapped conversion exercises the unknown-mechanism path
+	// on every width.
+	vendorMech := uint32(pkcs11.CKM_VENDOR_DEFINED)
 	for _, c := range []struct {
 		mech, length int
 	}{
@@ -328,7 +334,7 @@ func TestNewHMACRejectsInvalidLength(t *testing.T) {
 		{pkcs11.CKM_SHA256_HMAC_GENERAL, -1},
 		{pkcs11.CKM_SHA256_HMAC_GENERAL, 33},
 		{pkcs11.CKM_SHA_1_HMAC_GENERAL, 21},
-		{pkcs11.CKM_VENDOR_DEFINED, -1}, // not in the table
+		{int(vendorMech), -1}, // not in the table
 	} {
 		_, err := key.NewHMAC(c.mech, c.length)
 		require.ErrorIs(t, err, errInvalidMACLength, "mechanism %#x, length %d", c.mech, c.length)
