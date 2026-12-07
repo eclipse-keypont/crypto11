@@ -3,7 +3,7 @@
 All notable changes to crypto11 are documented in this file. For the full commit-level history see
 [GitHub Releases](https://github.com/eclipse-keypont/crypto11/releases).
 
-## [Unreleased]
+## v2.0.1 — pkcs11-go v1.4.1, a Close that returns without a collector run, and a checked encapsulator ciphertext
 
 ### Fixed
 
@@ -31,6 +31,13 @@ All notable changes to crypto11 are documented in this file. For the full commit
   set, leave the length to the token". A module answering with a ciphertext of the wrong length was
   therefore refused through `MLKEMKeyPair.Encapsulate` and accepted through `Encapsulator()`. The
   parameter set now travels with the encapsulator, so both entry points validate identically.
+
+### Changed
+
+- **`pkcs11-go` moved to v1.4.1.** That patch release refuses a module path containing a NUL byte
+  in `cryptoki.New` — the string reaching the dynamic loader is now the string that was validated —
+  and applies `cAttributes`' overflow guard to `GetAttributeValue`'s `CK_ATTRIBUTE` array size. No
+  API change to adopt; `go.mod`, `go.sum` and the `NOTICE.md` link follow the tag.
 
 ## v2.0.0 — pkcs11-go, PKCS#11 v3.2, ML-KEM, ML-DSA and a security-hardening pass
 
