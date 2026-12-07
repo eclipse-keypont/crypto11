@@ -8,6 +8,7 @@ import (
 	"crypto/cipher"
 	"errors"
 	"runtime"
+	"sync"
 
 	pkcs11 "github.com/eclipse-keypont/pkcs11-go/cryptoki"
 )
@@ -74,6 +75,11 @@ func (key *SecretKey) NewCBCDecrypterCloser(iv []byte) (BlockModeCloser, error) 
 
 // blockModeCloser is a concrete implementation of BlockModeCloser supporting CBC.
 type blockModeCloser struct {
+	// sessMu serialises the use of the session, so that Context.Close can end
+	// the block mode without pulling the session out from under a CryptBlocks in
+	// flight: close takes the same lock.
+	sessMu sync.Mutex
+
 	// PKCS#11 session to use
 	session *pkcs11Session
 
@@ -83,8 +89,10 @@ type blockModeCloser struct {
 	// modeDecrypt or modeEncrypt
 	mode int
 
-	// Cleanup function. It takes the error the operation ended with, so that
-	// a session the token declared dead is discarded rather than pooled.
+	// Cleanup function. It takes the error the operation ended with, so that a
+	// session the token declared dead is discarded rather than pooled, then
+	// deregisters the block mode from the Context, whose Close would otherwise
+	// end it a second time.
 	cleanup func(err error)
 }
 
@@ -100,9 +108,10 @@ func (key *SecretKey) newBlockModeCloser(mech uint, mode int, iv []byte, setFina
 		session:   session,
 		blockSize: key.Cipher.BlockSize,
 		mode:      mode,
-		cleanup: func(err error) {
-			key.context.putSession(session, err)
-		},
+	}
+	bmc.cleanup = func(err error) {
+		key.context.heldBlockModes.remove(bmc)
+		key.context.putSession(session, err)
 	}
 	mechDescription := pkcs11.NewMechanism(mech, iv)
 
@@ -118,6 +127,7 @@ func (key *SecretKey) newBlockModeCloser(mech uint, mode int, iv []byte, setFina
 		bmc.cleanup(err)
 		return nil, err
 	}
+	key.context.heldBlockModes.add(bmc)
 	if setFinalizer {
 		runtime.SetFinalizer(bmc, finalizeBlockModeCloser)
 	}
@@ -139,6 +149,9 @@ func (bmc *blockModeCloser) BlockSize() int {
 }
 
 func (bmc *blockModeCloser) CryptBlocks(dst, src []byte) {
+	bmc.sessMu.Lock()
+	defer bmc.sessMu.Unlock()
+
 	if len(dst) < len(src) {
 		panic("destination buffer too small")
 	}
@@ -190,9 +203,13 @@ func (bmc *blockModeCloser) Close() {
 	}
 }
 
-// close is the error-returning teardown shared by Close and the runtime
-// finalizer. It is idempotent.
+// close is the error-returning teardown shared by Close, closeHeldOp and the runtime
+// finalizer. It is idempotent, and takes sessMu so that it cannot end the operation while a
+// CryptBlocks on another goroutine is using the session.
 func (bmc *blockModeCloser) close() error {
+	bmc.sessMu.Lock()
+	defer bmc.sessMu.Unlock()
+
 	if bmc.session == nil {
 		return nil
 	}
@@ -217,4 +234,10 @@ func (bmc *blockModeCloser) close() error {
 		return errors.New("nontrivial result from *Final operation")
 	}
 	return nil
+}
+
+// closeHeldOp ends a block mode Context.Close has found still open, giving its session back. A
+// token error has nobody to go to during teardown and is dropped, as the finalizer drops it.
+func (bmc *blockModeCloser) closeHeldOp() {
+	_ = bmc.close()
 }
