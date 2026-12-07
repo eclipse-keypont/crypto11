@@ -34,6 +34,12 @@ type pkcs11MLKEMKeyPair struct {
 
 type pkcs11MLKEMEncapsulatorKey struct {
 	pkcs11Object
+
+	// paramSet is the key's ML-KEM security level, so that Encapsulate can check
+	// the ciphertext the token returns against the length FIPS 203 fixes for it,
+	// exactly as MLKEMKeyPair.Encapsulate does. A zero value means the level is
+	// not known, and checkMLKEMCiphertext then leaves the length to the token.
+	paramSet MLKEMParameterSet
 }
 
 // MLKEMSharedSecret wraps a PKCS#11 object handle for a KEM-derived shared secret key.
@@ -153,7 +159,7 @@ func (k *pkcs11MLKEMEncapsulatorKey) Encapsulate(sharedSecretAttrs AttributeSet)
 		return nil, nil, fmt.Errorf("unsupported key type")
 	}
 
-	ciphertext, ss, err := encapsulateMLKEM(k.context, k.handle, 0, sharedSecretAttrs)
+	ciphertext, ss, err := encapsulateMLKEM(k.context, k.handle, k.paramSet, sharedSecretAttrs)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -169,6 +175,10 @@ func (k *pkcs11MLKEMEncapsulatorKey) Encapsulate(sharedSecretAttrs AttributeSet)
 func (k *pkcs11MLKEMKeyPair) Encapsulator() Encapsulator {
 	return &pkcs11MLKEMEncapsulatorKey{
 		pkcs11Object: pkcs11Object{context: k.context, handle: k.pubKeyHandle},
+		// The parameter set travels with the public key: Encapsulate validates
+		// the token's ciphertext against it, and a missing one would make that
+		// check silently skip while MLKEMKeyPair.Encapsulate still ran it.
+		paramSet: k.paramSet,
 	}
 }
 
@@ -200,8 +210,10 @@ func (k *pkcs11MLKEMKeyPair) Encapsulate(sharedSecretAttrs AttributeSet) ([]byte
 	return encapsulateMLKEM(k.context, k.pubKeyHandle, k.paramSet, sharedSecretAttrs)
 }
 
-// encapsulateMLKEM is shared by both Encapsulate entry points so they apply
-// the same shared-secret template defaults.
+// encapsulateMLKEM is shared by both Encapsulate entry points so that they apply
+// the same shared-secret template defaults and the same check on the ciphertext
+// the token returns. paramSet is the key's: passing zero here skips the length
+// check, so every caller passes the one its key reports.
 func encapsulateMLKEM(context *Context, pubKeyHandle pkcs11.ObjectHandle, paramSet MLKEMParameterSet, sharedSecretAttrs AttributeSet) ([]byte, *MLKEMSharedSecret, error) {
 	var ciphertext []byte
 	var ss *MLKEMSharedSecret

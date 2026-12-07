@@ -24,6 +24,14 @@ All notable changes to crypto11 are documented in this file. For the full commit
   declares dead while `Close` is draining the pool is no longer replaced either: opening one for it
   would be work against a module about to be unloaded, so it is handed back to the pool, which
   closes it with the rest.
+- **`MLKEMKeyPair.Encapsulator().Encapsulate` now checks the length of the ciphertext the token
+  returns.** Both `Encapsulate` entry points validate a ciphertext against the length FIPS 203
+  fixes for the key's parameter set, and the public-key view `Encapsulator()` returns had no
+  parameter set: it passed a literal zero, which `checkMLKEMCiphertext` reads as "unknown parameter
+  set, leave the length to the token". A module answering with a ciphertext of the wrong length was
+  therefore refused through `MLKEMKeyPair.Encapsulate` and accepted through `Encapsulator()`. The
+  parameter set now travels with the encapsulator, so both entry points validate identically.
+
 ## v2.0.0 — pkcs11-go, PKCS#11 v3.2, ML-KEM, ML-DSA and a security-hardening pass
 
 crypto11 v2 is a breaking release (hence the `/v2` module path) driven by five changes:
