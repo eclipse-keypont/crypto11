@@ -46,6 +46,13 @@ func TestMLKEMCiphertextLengthChecked(t *testing.T) {
 		require.Len(t, ciphertext, size)
 		require.NoError(t, encapSS.Delete())
 
+		// Encapsulator() is the other way in, and must apply the same check: a ciphertext of the
+		// length FIPS 203 fixes for the key's parameter set, whichever entry point asked for it.
+		pubCiphertext, pubSS, err := key.Encapsulator().Encapsulate(template)
+		require.NoError(t, err)
+		require.Len(t, pubCiphertext, size)
+		require.NoError(t, pubSS.Delete())
+
 		for _, bad := range [][]byte{ciphertext[:size-1], append(ciphertext[:size:size], 0), nil} {
 			_, err := key.Decapsulate(bad, template)
 			require.ErrorIs(t, err, errMLKEMCiphertextLength, "parameter set %d, %d bytes", paramSet, len(bad))

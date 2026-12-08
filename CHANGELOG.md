@@ -3,6 +3,42 @@
 All notable changes to crypto11 are documented in this file. For the full commit-level history see
 [GitHub Releases](https://github.com/eclipse-keypont/crypto11/releases).
 
+## v2.0.1 — pkcs11-go v1.4.1, a Close that returns without a collector run, and a checked encapsulator ciphertext
+
+### Fixed
+
+- **`Context.Close` no longer waits for a garbage collection.** An HMAC and a CBC block mode take a
+  pooled session when their operation starts — an HMAC at its first `Write`, a block mode at
+  construction — and give it back from `Sum`, `Reset`, `Close`, or from the finalizer that releases
+  them if the caller does none of those. `Close` waits for every session to be returned, so that
+  finalizer was the only thing that could ever complete it: an object dropped mid-operation left
+  `Close` parked, and nothing allocates while it is parked, so nothing made the collector run. It
+  was still blocked after five seconds with the default collector and with `GOGC=off`, and returned
+  at once when a `runtime.GC()` was forced first. Outstanding HMACs and block modes are now
+  registered on the `Context` when they take their session and removed when they give it back, and
+  `Close` ends them — which gives their sessions back — before it waits. The registry holds them
+  weakly, so the finalizer still runs in a process that stays open, where it remains the only
+  release a dropped object gets. This completes the v2.0.0 fix that made `NewHMAC` take its session
+  at the first `Write` instead of at construction: that stopped a dropped HMAC from holding a
+  session for as long as the process ran, but left shutdown to the collector. A session the token
+  declares dead while `Close` is draining the pool is no longer replaced either: opening one for it
+  would be work against a module about to be unloaded, so it is handed back to the pool, which
+  closes it with the rest.
+- **`MLKEMKeyPair.Encapsulator().Encapsulate` now checks the length of the ciphertext the token
+  returns.** Both `Encapsulate` entry points validate a ciphertext against the length FIPS 203
+  fixes for the key's parameter set, and the public-key view `Encapsulator()` returns had no
+  parameter set: it passed a literal zero, which `checkMLKEMCiphertext` reads as "unknown parameter
+  set, leave the length to the token". A module answering with a ciphertext of the wrong length was
+  therefore refused through `MLKEMKeyPair.Encapsulate` and accepted through `Encapsulator()`. The
+  parameter set now travels with the encapsulator, so both entry points validate identically.
+
+### Changed
+
+- **`pkcs11-go` moved to v1.4.1.** That patch release refuses a module path containing a NUL byte
+  in `cryptoki.New` — the string reaching the dynamic loader is now the string that was validated —
+  and applies `cAttributes`' overflow guard to `GetAttributeValue`'s `CK_ATTRIBUTE` array size. No
+  API change to adopt; `go.mod`, `go.sum` and the `NOTICE.md` link follow the tag.
+
 ## v2.0.0 — pkcs11-go, PKCS#11 v3.2, ML-KEM, ML-DSA and a security-hardening pass
 
 crypto11 v2 is a breaking release (hence the `/v2` module path) driven by five changes:

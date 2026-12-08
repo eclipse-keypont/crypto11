@@ -517,7 +517,8 @@ Beware that a lot of unit tests may fail otherwise. You must fine-tune your usec
   [cipher.BlockMode](https://golang.org/pkg/crypto/cipher/#BlockMode) instead (`NewCBCEncrypter`,
   `NewCBCDecrypter`). Prefer the `BlockModeCloser` variants (`NewCBCEncrypterCloser`,
   `NewCBCDecrypterCloser`) and call `Close()`, which `cipher.BlockMode` does not have: the plain
-  variants hold a session until the garbage collector finalizes them.
+  variants hold a session until the garbage collector finalizes them or the `Context` is closed,
+  whichever comes first.
   See [issue #6](https://github.com/eclipse-keypont/crypto11/issues/6) for further discussion.
 * Unit tests may interfere between them. You should fine tune and select the Go test file you want to run, one at a
   time.

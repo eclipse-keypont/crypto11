@@ -97,7 +97,8 @@
 // (NewCBCEncrypter, NewCBCDecrypter). Prefer the BlockModeCloser variants
 // (NewCBCEncrypterCloser, NewCBCDecrypterCloser) and call Close, which
 // cipher.BlockMode does not have: the plain variants hold a session until the
-// garbage collector finalizes them.
+// garbage collector finalizes them or the Context is closed, whichever
+// comes first.
 // See https://github.com/eclipse-keypont/crypto11/issues/6 for further discussion.
 package crypto11
 
@@ -235,9 +236,25 @@ type Context struct {
 	// writer blocks new readers, so an operation started by a goroutine that
 	// already held a session (a CBC block mode and then an HMAC) deadlocked
 	// against a pending Close.
+	//
+	// The count is a plain int rather than a sync.WaitGroup because Close has to
+	// re-read it: it ends the operations a stateful object still holds (see
+	// heldHMACs) and only then waits, and an operation counted after Close's last
+	// sweep would otherwise be waited on with nothing left to end it.
+	// opsCond, which uses opsMu as its locker, wakes Close whenever the count falls.
 	opsMu     sync.Mutex
 	closing   bool
-	activeOps sync.WaitGroup
+	activeOps int
+	opsCond   *sync.Cond
+
+	// heldHMACs and heldBlockModes are the stateful objects that hold a pooled
+	// session between calls: an HMAC from its first Write until Sum, a CBC block
+	// mode for its whole life. Each is registered when it takes its session and
+	// removed when it gives it back, so Close can end them deterministically
+	// instead of waiting for the finalizer that releases a dropped object. The
+	// references are weak — see opHolderRegistry.
+	heldHMACs      opHolderRegistry[hmacImplementation]
+	heldBlockModes opHolderRegistry[blockModeCloser]
 
 	// closeCtx is cancelled by Close, to wake operations waiting for a pooled
 	// session. One that holds a session already would otherwise wait for
@@ -626,6 +643,10 @@ func Configure(config *Config) (*Context, error) {
 		cfg: config,
 		ctx: modCtx,
 	}
+	// The registries end their objects' operations through a method, not a closure, so that they do
+	// not capture the object and keep its finalizer from ever running.
+	instance.heldHMACs.end = (*hmacImplementation).closeHeldOp
+	instance.heldBlockModes.end = (*blockModeCloser).closeHeldOp
 	instance.closeCtx, instance.cancelClose = context.WithCancel(context.Background())
 
 	// Everything acquired from here on is released again if Configure fails
@@ -823,7 +844,10 @@ func loadConfigFromFile(configLocation string) (*Config, error) {
 }
 
 // Close releases resources used by the Context and unloads the PKCS #11 library if there are no other
-// Contexts using it. Close blocks until existing operations have finished. A closed Context cannot be reused.
+// Contexts using it. Close blocks until existing operations have finished. An HMAC or a CBC block
+// mode that is still open — including one the caller has dropped and would otherwise release only
+// from its finalizer — is ended first, so it gives its session back rather than holding Close up
+// until a garbage collection. A closed Context cannot be reused.
 // Close is idempotent: calling it more than once is safe and returns nil on subsequent calls.
 func (c *Context) Close() error {
 	// sync.Once guarantees the teardown runs exactly once even if Close is
@@ -835,11 +859,14 @@ func (c *Context) Close() error {
 		// wait for every operation that holds a session.
 		c.opsMu.Lock()
 		c.closing = true
+		if c.opsCond == nil {
+			c.opsCond = sync.NewCond(&c.opsMu)
+		}
 		c.opsMu.Unlock()
 		if c.cancelClose != nil {
 			c.cancelClose()
 		}
-		c.activeOps.Wait()
+		c.waitForOps()
 
 		c.closed.Set(true)
 
