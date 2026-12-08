@@ -3,7 +3,7 @@ module github.com/eclipse-keypont/crypto11/v2
 go 1.25.0
 
 require (
-	github.com/eclipse-keypont/pkcs11-go v1.4.1
+	github.com/eclipse-keypont/pkcs11-go v1.4.2
 	github.com/stretchr/testify v1.12.1
 )
 

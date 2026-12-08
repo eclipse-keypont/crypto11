@@ -292,7 +292,13 @@ func TestLoginUserType(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, uint(pkcs11.CKU_USER), ut)
 
-	ut, err = loginUserType(CryptoUser)
+	// CryptoUser is 0x80000001, which does not fit an int on a 32-bit target.
+	// int(uint32(CryptoUser)) would not help: both conversions are constant
+	// expressions, so the compiler still rejects the result. Take the value
+	// through a variable to get a runtime conversion; loginUserType normalizes
+	// it the same way on every width.
+	cryptoUser := uint32(CryptoUser)
+	ut, err = loginUserType(int(cryptoUser))
 	require.NoError(t, err)
 	assert.Equal(t, uint(CryptoUser), ut)
 
