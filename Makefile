@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 The Eclipse Foundation KeyPont project maintainers
 # SPDX-License-Identifier: MIT
 
-.PHONY: build vet test fuzz lint lint-fix govulncheck gosec notices sbom version release
+.PHONY: build vet test fuzz lint lint-fix govulncheck gosec reuse notices sbom version release
 
 # ── Tool preconditions ───────────────────────────────────────────────────────
 # $(call require,<binary>,<how to install it>) — fail early with an install hint.
@@ -120,8 +120,48 @@ gosec:
 	$(call require,$(GOSEC),go install github.com/securego/gosec/v2/cmd/gosec@71577268350e1e0f2f1491de1ef53f1227b43c1f)
 	$(GOSEC) ./...
 
+# ── REUSE compliance ─────────────────────────────────────────────────────────
+# Every file declares its copyright holder and SPDX licence under the FSFE REUSE
+# specification v3.3 (https://reuse.software), and the licence texts live in
+# LICENSES/. `reuse lint` fails if a single file does not — the same check as the
+# CI REUSE workflow (.github/workflows/reuse.yml), and the machine-readable
+# source every downstream debian/copyright is derived from.
+#
+# The files that cannot carry a comment header — go.sum, the JSON config
+# template, the go-licenses template — are declared in REUSE.toml instead: the
+# default "closest" precedence means an inline header always beats a table.
+#
+# LICENSES/MIT.txt and LICENSES/Apache-2.0.txt are verbatim copies of the two
+# licence texts a human reads (LICENSE, internal/pool/LICENSE). reuse reads
+# LICENSES/ only, so this target fails if either pair drifts apart: copy the
+# original over the copy when editing one.
+#
+# Install the linter (either way):
+#   uv tool install reuse
+#   pipx install reuse
+REUSE ?= reuse
+
+reuse:
+	$(call require,$(REUSE),uv tool install reuse)
+	@cmp -s LICENSE LICENSES/MIT.txt || { \
+	    echo "LICENSES/MIT.txt has drifted from LICENSE."; \
+	    echo "REUSE reads LICENSES/; humans and Debian read LICENSE:"; \
+	    echo "  cp LICENSE LICENSES/MIT.txt"; \
+	    exit 1; \
+	}
+	@cmp -s internal/pool/LICENSE LICENSES/Apache-2.0.txt || { \
+	    echo "LICENSES/Apache-2.0.txt has drifted from internal/pool/LICENSE:"; \
+	    echo "  cp internal/pool/LICENSE LICENSES/Apache-2.0.txt"; \
+	    exit 1; \
+	}
+	$(REUSE) lint
+
 # ── Licenses ─────────────────────────────────────────────────────────────────
 # Regenerates NOTICE.md from the module graph, rendering go-licenses.tpl.
+#
+# NOTICE.md is generated, so its SPDX block lives in the template body: edit
+# go-licenses.tpl, never only the output, or the next run drops the block and
+# `make reuse` starts failing on a file nobody touched.
 #
 # Expected on every run: klog "W... contains non-Go code that can't be inspected
 # for further dependencies" warnings for pkcs11-go's cgo shim and PKCS#11

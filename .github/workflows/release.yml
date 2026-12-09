@@ -39,8 +39,9 @@ permissions:
 
 jobs:
   # -- 0. Quality gates — a tag must not ship if these fail ------------------
-  # Reuse the existing Lint and Vulnerability-Scan workflows (workflow_call) so
-  # the release runs exactly the same checks as CI, with no duplicated logic.
+  # Reuse the existing Lint, Vulnerability-Scan, Security-Scan and REUSE
+  # workflows (workflow_call) so the release runs exactly the same checks as CI,
+  # with no duplicated logic.
   lint:
     name: Lint gate
     permissions:
@@ -59,10 +60,18 @@ jobs:
       contents: read
     uses: ./.github/workflows/gosec.yml
 
+  # A released source archive carries the SPDX tags a packager reads, so an
+  # incomplete tree must fail here rather than reach a tag.
+  reuse:
+    name: REUSE gate
+    permissions:
+      contents: read
+    uses: ./.github/workflows/reuse.yml
+
   # -- 1. Build, checksum, sign, and publish the source archive --------------
   build:
     name: Build & sign source archive + SBOM
-    needs: [lint, govulncheck, gosec]
+    needs: [lint, govulncheck, gosec, reuse]
     runs-on: ubuntu-latest
     permissions:
       contents: write  # create the GitHub Release and upload assets

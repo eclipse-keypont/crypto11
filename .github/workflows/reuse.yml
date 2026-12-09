@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: 2026 Thales Group and the crypto11 Contributors
+# SPDX-FileCopyrightText: 2026 The Eclipse Foundation KeyPont project maintainers
+# SPDX-License-Identifier: MIT
+
+name: REUSE
+
+# Every file declares its copyright holder and SPDX licence under the FSFE REUSE
+# specification v3.3 (https://reuse.software); `reuse lint` fails if one does
+# not. The licence texts live in LICENSES/, and the handful of files that cannot
+# carry a comment header (go.sum, the JSON config template, the go-licenses
+# template) are declared in REUSE.toml.
+#
+# This is also what a downstream packager reads: Debian's machine-readable
+# debian/copyright is derived from these tags, so a file added without one turns
+# into a licence question in the archive rather than a red build here.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  # Allows the Release pipeline to gate a tag on a compliant tree.
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  reuse:
+    name: reuse lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # pipx is preinstalled on the ubuntu-latest image. Installing the linter
+      # from PyPI at its latest release keeps this workflow free of a
+      # third-party action that would have to be pinned by SHA and bumped by
+      # hand.
+      - name: Install reuse
+        run: pipx install reuse
+
+      # Runs the two drift checks between LICENSE and LICENSES/ as well: a
+      # licence text edited in one place and not the other is exactly the kind of
+      # divergence that makes an archive's copyright file wrong.
+      - name: reuse lint
+        run: make reuse
