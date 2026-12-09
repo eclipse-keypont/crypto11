@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 Thales Group and the crypto11 Contributors
+SPDX-FileCopyrightText: 2026 The Eclipse Foundation KeyPont project maintainers
+SPDX-License-Identifier: MIT
+-->
+
 # internal/pool
 
 Resource-pool and atomic helpers used by crypto11's session pool.

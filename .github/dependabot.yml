@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Thales Group and the crypto11 Contributors
+# SPDX-FileCopyrightText: 2026 The Eclipse Foundation KeyPont project maintainers
+# SPDX-License-Identifier: MIT
+
 # Keeps Go modules and the GitHub Actions used by the workflows up to date,
 # opening grouped weekly PRs that the CI / security gates then vet.
 version: 2

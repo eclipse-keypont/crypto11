@@ -4,6 +4,12 @@ SPDX-FileCopyrightText: 2026 The Eclipse Foundation KeyPont project maintainers
 SPDX-License-Identifier: MIT
 -->
 
+<!--
+SPDX-FileCopyrightText: 2026 Thales Group and the crypto11 Contributors
+SPDX-FileCopyrightText: 2026 The Eclipse Foundation KeyPont project maintainers
+SPDX-License-Identifier: MIT
+-->
+
 # Contributing to crypto11
 
 crypto11 is part of [Eclipse KeyPont](https://projects.eclipse.org/projects/technology.keypont).
