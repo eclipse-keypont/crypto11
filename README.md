@@ -23,7 +23,7 @@
 [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/eclipse-keypont/crypto11?style=flat-square&logo=openssf&logoColor=white&label=openssf%20scorecard)](https://scorecard.dev/viewer/?uri=github.com/eclipse-keypont/crypto11)
 
 This is an implementation of the standard Golang crypto interfaces that
-uses [PKCS#11](http://docs.oasis-open.org/pkcs11/pkcs11-base/v2.40/errata01/os/pkcs11-base-v2.40-errata01-os-complete.html)
+uses [PKCS#11 v3.2](https://docs.oasis-open.org/pkcs11/pkcs11-spec/v3.2/os/pkcs11-spec-v3.2-os.html)
 as a backend.
 
 Low-level PKCS#11 (Cryptoki) bindings, including the PKCS#11 v3.2 mechanisms needed for
