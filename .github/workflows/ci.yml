@@ -38,14 +38,15 @@ jobs:
   build-test:
     name: Build & test (SoftHSMv2 PQC, Go ${{ matrix.go }})
     runs-on: ubuntu-26.04
-    # 1.25.x is the minimum Go version in go.mod. It has no crypto/mldsa, so it
-    # builds mldsa_legacy.go instead of mldsa.go, and the ML-DSA tests check
-    # that ML-DSA keys on the token are skipped. stable builds and tests the
-    # ML-DSA support, which needs Go 1.27 or later.
+    # 1.24.x is the minimum Go version in go.mod, so this leg is what keeps the
+    # floor honest: it has no crypto/mldsa, so it builds mldsa_legacy.go instead
+    # of mldsa.go, and the ML-DSA tests check that ML-DSA keys on the token are
+    # skipped. stable builds and tests the ML-DSA support, which needs Go 1.27 or
+    # later.
     strategy:
       fail-fast: false
       matrix:
-        go: ["stable", "1.25.x"]
+        go: ["stable", "1.24.x"]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -4,7 +4,7 @@
 
 module github.com/eclipse-keypont/crypto11/v2
 
-go 1.25.0
+go 1.24.0
 
 require (
 	github.com/eclipse-keypont/pkcs11-go v1.6.0

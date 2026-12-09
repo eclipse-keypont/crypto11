@@ -635,7 +635,9 @@ func TestMLDSAConcurrentSign(t *testing.T) {
 	mldsaKey := key.(*pkcs11PrivateKeyMLDSA)
 	var wg sync.WaitGroup
 	for worker := range 8 {
-		wg.Go(func() {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
 			for n := range 20 {
 				message := fmt.Appendf(nil, "worker %d, message %d", worker, n)
 				var (
@@ -654,7 +656,7 @@ func TestMLDSAConcurrentSign(t *testing.T) {
 					return
 				}
 			}
-		})
+		}()
 	}
 	wg.Wait()
 }

@@ -24,6 +24,15 @@ All notable changes to crypto11 are documented in this file. For the full commit
   This is the metadata a downstream package derives its machine-readable copyright file from — the
   first half of what `pkcs11-go` v1.5.0 did for Debian packaging.
 
+### Changed
+
+- **The minimum Go version is now 1.24**, down from 1.25. The `go` directive in `go.mod` is the
+  floor a consumer's build honours, so it decides which Go releases can use crypto11 at all; the
+  library itself only ever needed 1.24, for `weak` and `crypto/mlkem`. The 1.25 requirement came
+  from `sync.WaitGroup.Go` in two tests, now written as `Add`/`Done`. Nothing in the public API
+  changed. CI pins the lower bound with a `1.24.x` leg, so the floor cannot drift back up
+  unnoticed.
+
 ### Fixed
 
 - **`make notices` no longer produces a [`NOTICE.md`](./NOTICE.md) that fails `reuse lint`.** The
