@@ -4,12 +4,6 @@ SPDX-FileCopyrightText: 2026 The Eclipse Foundation KeyPont project maintainers
 SPDX-License-Identifier: MIT
 -->
 
-<!--
-SPDX-FileCopyrightText: 2026 Thales Group and the crypto11 Contributors
-SPDX-FileCopyrightText: 2026 The Eclipse Foundation KeyPont project maintainers
-SPDX-License-Identifier: MIT
--->
-
 # Contributing to crypto11
 
 crypto11 is part of [Eclipse KeyPont](https://projects.eclipse.org/projects/technology.keypont).
@@ -117,6 +111,11 @@ If your contribution pulls in a new third-party dependency, say so explicitly in
 dependencies need a license review, an entry in [`NOTICE.md`](./NOTICE.md) (`make notices`) and a
 refreshed SBOM (`make sbom`).
 
+Every new file starts with the SPDX block its language allows — `//` in Go, `#` in YAML and
+dotfiles, `<!-- -->` in Markdown — copied verbatim from a neighbouring file. `make reuse` fails
+without it, and the handful of files that cannot carry one (`go.sum`, the JSON config template, the
+go-licenses template) are listed in [`REUSE.toml`](./REUSE.toml).
+
 ## Reporting a security vulnerability
 
 **Do not open a public issue for a security vulnerability.** Report it privately through
@@ -170,6 +169,7 @@ predictor of a green pull request:
 | `make lint-fix` | the same, auto-fixing what can be fixed mechanically | — |
 | `make govulncheck` | reachability-aware vulnerability scan | `govulncheck.yml` |
 | `make notices` | regenerates [`NOTICE.md`](./NOTICE.md) | — |
+| `make reuse` | `reuse lint` plus the `LICENSE` → `LICENSES/` drift checks | `reuse.yml` |
 | `make sbom` | regenerates the CycloneDX SBOM | `release.yml` |
 
 CodeQL, native GitHub secret scanning, dependency review and the OpenSSF Scorecard gate also run

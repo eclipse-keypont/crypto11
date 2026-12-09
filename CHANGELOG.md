@@ -9,6 +9,27 @@ SPDX-License-Identifier: MIT
 All notable changes to crypto11 are documented in this file. For the full commit-level history see
 [GitHub Releases](https://github.com/eclipse-keypont/crypto11/releases).
 
+## Unreleased
+
+### Added
+
+- **REUSE 3.3 compliance.** Every file now declares its copyright holder and licence with
+  `SPDX-FileCopyrightText` and `SPDX-License-Identifier` tags, the licence texts live in
+  `LICENSES/` (`MIT.txt` for the original code, `Apache-2.0.txt` for the vendored `internal/pool`),
+  and the three files that cannot carry a comment header — `go.sum`, `crypto11.config.json.template`
+  and `go-licenses.tpl` — are declared in `REUSE.toml`. `make reuse` lints it and also fails if
+  `LICENSES/MIT.txt` drifts from `LICENSE` or `LICENSES/Apache-2.0.txt` from
+  `internal/pool/LICENSE`; a REUSE workflow runs it on every push and pull request, and the release
+  pipeline gates a tag on it, so a published source archive cannot carry an unlicensed file.
+  This is the metadata a downstream package derives its machine-readable copyright file from — the
+  first half of what `pkcs11-go` v1.5.0 did for Debian packaging.
+
+### Fixed
+
+- **`make notices` no longer produces a [`NOTICE.md`](./NOTICE.md) that fails `reuse lint`.** The
+  SPDX block now lives in the `go-licenses.tpl` template body, so regenerating the file keeps it.
+  Editing the generated output alone would have lost it on the next run.
+
 ## v2.0.2 — pkcs11-go v1.4.2, 32-bit builds and an architecture matrix
 
 ### Fixed

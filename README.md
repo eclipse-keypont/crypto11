@@ -228,8 +228,43 @@ A `Makefile` wraps the common developer commands:
 | `make lint`                  | Runs `golangci-lint` (v2) against `.golangci.yml`, same checks as CI                      |
 | `make lint-fix`              | Runs `golangci-lint` with `--fix` for mechanically-fixable findings                       |
 | `make notices`               | Regenerates [`NOTICE.md`](./NOTICE.md) via `go-licenses`                                |
+| `make reuse`                 | `reuse lint` plus the `LICENSE` → `LICENSES/` drift checks, same checks as CI             |
 | `make version`               | Prints the most recent git tag                                                            |
 | `make release VERSION=x.y.z` | Creates a signed `vx.y.z` tag and pushes it, triggering the release workflow              |
+
+# Licensing hygiene
+
+Every file declares its copyright holder and its licence under the
+[REUSE specification](https://reuse.software) v3.3 — the `SPDX-FileCopyrightText` and
+`SPDX-License-Identifier` tags at the top of each file are what tooling reads, not decoration. CI
+enforces it with the same check you can run locally:
+
+```sh
+uv tool install reuse   # or: pipx install reuse
+make reuse              # reuse lint
+```
+
+The layout, and why it is split three ways:
+
+| Where | What |
+|-------|------|
+| `LICENSES/` | The licence texts `reuse` reads: `MIT.txt` for the original code, `Apache-2.0.txt` for the vendored `internal/pool` |
+| inline headers | Everything else — Go, C, YAML, Markdown and dotfile alike |
+| [`REUSE.toml`](./REUSE.toml) | The three files that have no comment syntax that survives their own tooling: `go.sum`, `crypto11.config.json.template`, `go-licenses.tpl` |
+
+Two invariants are checked by `make reuse` and by the [REUSE workflow](./.github/workflows/reuse.yml):
+
+- `LICENSES/MIT.txt` is a verbatim copy of the root [`LICENSE`](./LICENSE), and
+  `LICENSES/Apache-2.0.txt` of [`internal/pool/LICENSE`](./internal/pool/LICENSE). `reuse` reads
+  `LICENSES/` only, so an edit to one side and not the other makes the machine-readable answer and
+  the licence a human reads disagree.
+- [`NOTICE.md`](./NOTICE.md) is **generated**, so its SPDX block lives in the template body
+  ([`go-licenses.tpl`](./go-licenses.tpl)); editing only the output loses the block on the next
+  `make notices`.
+
+This is not bookkeeping for its own sake: a downstream package derives its machine-readable
+`debian/copyright` (or RPM `License:` field) from these tags, and a file that arrives without one
+becomes a licence question in the archive instead of a red build here.
 
 # Testing Guidance
 
