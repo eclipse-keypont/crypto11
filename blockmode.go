@@ -184,7 +184,7 @@ func (bmc *blockModeCloser) CryptBlocks(dst, src []byte) {
 	// decrypt mode — that the caller cannot reach to clear. Wipe it once it
 	// has been copied out, on the panic paths too.
 	defer pkcs11.Wipe(result)
-	// PKCS#11 2.40 s5.2 says that the operation must produce as much output
+	// PKCS#11 v3.2 s5.2 says that the operation must produce as much output
 	// as possible, so we should never have less than we submitted for CBC.
 	// This could be different for other modes but we don't implement any yet.
 	if len(result) != len(src) {
@@ -226,7 +226,7 @@ func (bmc *blockModeCloser) close() error {
 	if err != nil {
 		return err
 	}
-	// PKCS#11 2.40 s5.2 says that the operation must produce as much output
+	// PKCS#11 v3.2 s5.2 says that the operation must produce as much output
 	// as possible, so we should never have any left over for CBC.
 	// This could be different for other modes but we don't implement any yet.
 	if len(result) > 0 {

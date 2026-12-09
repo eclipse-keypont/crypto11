@@ -318,7 +318,7 @@ func (hi *hmacImplementation) finish() ([]byte, error) {
 		}
 	}
 	if hi.updates == 0 {
-		// http://docs.oasis-open.org/pkcs11/pkcs11-base/v2.40/os/pkcs11-base-v2.40-os.html#_Toc322855304
+		// https://docs.oasis-open.org/pkcs11/pkcs11-spec/v3.2/os/pkcs11-spec-v3.2-os.html#_Toc322855304
 		// We must ensure that C_SignUpdate is called _at least once_.
 		if err := operationError(hi.session.ctx.SignUpdate(hi.session.handle, []byte{})); err != nil {
 			hi.fail(err)
