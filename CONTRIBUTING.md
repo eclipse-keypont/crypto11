@@ -170,6 +170,7 @@ predictor of a green pull request:
 | `make govulncheck` | reachability-aware vulnerability scan | `govulncheck.yml` |
 | `make notices` | regenerates [`NOTICE.md`](./NOTICE.md) | — |
 | `make reuse` | `reuse lint` plus the `LICENSE` → `LICENSES/` drift checks | `reuse.yml` |
+| `make repack-check` | builds and tests against the repacked `pkcs11-go` a Debian package uses | `repack.yml` |
 | `make sbom` | regenerates the CycloneDX SBOM | `release.yml` |
 
 CodeQL, native GitHub secret scanning, dependency review and the OpenSSF Scorecard gate also run

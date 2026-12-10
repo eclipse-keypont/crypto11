@@ -22,7 +22,20 @@ All notable changes to crypto11 are documented in this file. For the full commit
   `internal/pool/LICENSE`; a REUSE workflow runs it on every push and pull request, and the release
   pipeline gates a tag on it, so a published source archive cannot carry an unlicensed file.
   This is the metadata a downstream package derives its machine-readable copyright file from — the
-  first half of what `pkcs11-go` v1.5.0 did for Debian packaging.
+  first half of what `pkcs11-go` v1.6.x does for Debian packaging.
+- **`make repack-check`, and a CI job that runs it.** crypto11's cgo comes from `pkcs11-go`, whose
+  vendored OASIS headers are not modifiable and so are not in Debian `main`; the package there
+  builds a repacked dependency with the headers removed, its system-header mode unconditional and
+  its constants regenerated from NSS's `pkcs11t.h`. The new target replays that recipe on the
+  version named in `go.mod`, points crypto11 at it with a `replace`, and runs `vet`, `build` and
+  `test`, so the build a distribution performs is the build CI checks. It then compares the
+  regenerated constants with the committed ones: since `pkcs11-go` v1.6.0 those are byte-identical
+  whichever header set produced them, and a difference means the repacked dependency exports a
+  different API from the one this module builds against. The
+  [Repack check](./.github/workflows/repack.yml) workflow runs it in a `debian:sid` container, and
+  the release pipeline gates a tag on it. `README.md` gains the packaging section this belongs to.
+- **`.gitattributes` `export-ignore` rules** for `.github/`, `.claude/`, `.vscode/` and `drafts/`, so
+  the released source archive is the module and its documentation rather than CI configuration.
 
 ### Changed
 
