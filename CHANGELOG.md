@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 All notable changes to crypto11 are documented in this file. For the full commit-level history see
 [GitHub Releases](https://github.com/eclipse-keypont/crypto11/releases).
 
-## Unreleased
+## v2.0.3 — pkcs11-go v1.6.0, REUSE compliance and a Debian repack check
 
 ### Added
 
