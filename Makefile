@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 The Eclipse Foundation KeyPont project maintainers
 # SPDX-License-Identifier: MIT
 
-.PHONY: build vet test fuzz lint lint-fix govulncheck gosec reuse notices sbom version release
+.PHONY: build vet test fuzz lint lint-fix govulncheck gosec reuse repack-check notices sbom version release
 
 # ── Tool preconditions ───────────────────────────────────────────────────────
 # $(call require,<binary>,<how to install it>) — fail early with an install hint.
@@ -155,6 +155,23 @@ reuse:
 	    exit 1; \
 	}
 	$(REUSE) lint
+
+# ── Distribution readiness ───────────────────────────────────────────────────
+# Rebuilds crypto11 against the pkcs11-go that a distribution which cannot ship
+# the OASIS PKCS #11 headers will build — Debian: headers repacked out,
+# system-header mode unconditional, constants regenerated from NSS's pkcs11t.h —
+# because crypto11's cgo comes from that module, not from this one. A build tag
+# cannot express this: a reverse dependency compiles the dependency's cgo code
+# and cannot pass one.
+#
+# scripts/repack-check.sh carries the recipe, its requirements and the reason it
+# inspects each step before modifying anything. The Repack check workflow runs
+# this same target in a debian:sid container.
+#
+# Requirements: gcc, pkg-config and the NSS headers (Debian: libnss3-dev,
+# pkg-config). No token.
+repack-check:
+	./scripts/repack-check.sh
 
 # ── Licenses ─────────────────────────────────────────────────────────────────
 # Regenerates NOTICE.md from the module graph, rendering go-licenses.tpl.

@@ -39,7 +39,7 @@ permissions:
 
 jobs:
   # -- 0. Quality gates — a tag must not ship if these fail ------------------
-  # Reuse the existing Lint, Vulnerability-Scan, Security-Scan and REUSE
+  # Reuse the existing Lint, Vulnerability-Scan, Security-Scan, REUSE and Repack
   # workflows (workflow_call) so the release runs exactly the same checks as CI,
   # with no duplicated logic.
   lint:
@@ -68,10 +68,19 @@ jobs:
       contents: read
     uses: ./.github/workflows/reuse.yml
 
+  # The build a Debian package performs is not the build CI's other jobs
+  # perform: the cgo comes from a repacked pkcs11-go. A tag whose dependency
+  # cannot be built that way is a tag no distribution can package.
+  repack:
+    name: Repack gate
+    permissions:
+      contents: read
+    uses: ./.github/workflows/repack.yml
+
   # -- 1. Build, checksum, sign, and publish the source archive --------------
   build:
     name: Build & sign source archive + SBOM
-    needs: [lint, govulncheck, gosec, reuse]
+    needs: [lint, govulncheck, gosec, reuse, repack]
     runs-on: ubuntu-latest
     permissions:
       contents: write  # create the GitHub Release and upload assets
