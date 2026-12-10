@@ -199,12 +199,14 @@ GO_LICENSES ?= go-licenses
 
 notices:
 	$(call require,$(GO_LICENSES),go install github.com/google/go-licenses@latest)
-	@{ $(GO_LICENSES) report ./... --ignore github.com/eclipse-keypont/crypto11 --template go-licenses.tpl > NOTICE.md.tmp && \
+	@{ pkcs11go=$$(go list -m -f '{{.Version}}' github.com/eclipse-keypont/pkcs11-go); \
+	   $(GO_LICENSES) report ./... --ignore github.com/eclipse-keypont/crypto11 --template go-licenses.tpl > NOTICE.md.tmp && \
 	   $(GO_LICENSES) report ./... --include_tests --ignore github.com/eclipse-keypont/crypto11 --template go-licenses.tpl > NOTICE.md.all.tmp && \
 	   ( grep -vxF -f NOTICE.md.tmp NOTICE.md.all.tmp || true ) > NOTICE.md.test.tmp && \
 	   cat NOTICE.md.tmp > NOTICE.md.new && \
 	   { [ ! -s NOTICE.md.test.tmp ] || { printf '\n## Test-only dependencies\n\nThe following modules are used only by the test suite. They are not compiled into the released artifact and are therefore not part of what consumers link against.\n\n| Package | License | License URL |\n|---------|---------|-------------|\n' >> NOTICE.md.new && cat NOTICE.md.test.tmp >> NOTICE.md.new; }; } && \
 	   printf '\n## Vendored source (in-tree)\n\nThe following code is copied directly into this repository and is not a Go module dependency, so it is not covered by the table above.\n\n| Path | Origin | License | License file |\n|------|--------|---------|--------------|\n| `internal/pool` | `github.com/thales-e-security/pool` (extracted from `vitess.io/vitess`) | Apache-2.0 | [internal/pool/LICENSE](internal/pool/LICENSE) |\n' >> NOTICE.md.new && \
+	   printf '\n## Headers, and what this table does not cover\n\ncrypto11 contains no C and ships no PKCS #11 headers: everything in this repository is MIT, or Apache-2.0 for `internal/pool`. The cgo in a crypto11 build comes from `github.com/eclipse-keypont/pkcs11-go`, which vendors three PKCS #11 headers that are OASIS-copyrighted and not modifiable. That module records them under the local identifier `LicenseRef-OASIS-IPR-Policy`, so the MIT row above describes its Go code only — the licence a scan of its `LICENSE` file reports.\n\nThe full notice, and the digests of those three headers, are in the NOTICE.md of that module:\n\n    https://github.com/eclipse-keypont/pkcs11-go/blob/%s/NOTICE.md\n\nA distribution that cannot ship them — Debian main, which requires modifiability — builds `pkcs11-go` against the PKCS #11 headers of NSS (Network Security Services) instead. Those are MPL-2.0 and carry the legacy RSA Security notice as well; `make repack-check` exercises that build, and "Packaging for distributions" in README.md explains what changes.\n' "$$pkcs11go" >> NOTICE.md.new && \
 	   mv NOTICE.md.new NOTICE.md; } || { rm -f NOTICE.md.tmp NOTICE.md.all.tmp NOTICE.md.test.tmp NOTICE.md.new; exit 1; }
 	@rm -f NOTICE.md.tmp NOTICE.md.all.tmp NOTICE.md.test.tmp
 	@echo "NOTICE.md generated"
