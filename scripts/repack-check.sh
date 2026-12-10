@@ -47,7 +47,14 @@ cd "$repo"
 version=$(go list -m -f '{{.Version}}' "$dep" 2>/dev/null || true)
 [ -n "${version:-}" ] || die "$dep is not a direct requirement of go.mod"
 src=$(go list -m -f '{{.Dir}}' "$dep" 2>/dev/null || true)
-[ -n "${src:-}" ] || die "$dep has no source directory; try 'go mod download $dep'"
+if [ -z "${src:-}" ]; then
+    # A fresh CI runner has an empty module cache, and .Dir is only populated
+    # for a module whose source has been downloaded. Fetch it, then ask again.
+    note "$dep $version is not in the module cache yet; downloading it"
+    go mod download "$dep" || die "go mod download $dep failed; a cold cache needs network"
+    src=$(go list -m -f '{{.Dir}}' "$dep" 2>/dev/null || true)
+fi
+[ -n "${src:-}" ] || die "go list reports no source directory for $dep $version"
 printf '   %s %s\n   from %s\n' "$dep" "$version" "$src"
 
 command -v pkg-config >/dev/null 2>&1 || die "pkg-config not found (Debian: pkg-config)"
