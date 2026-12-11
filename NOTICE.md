@@ -21,7 +21,7 @@ The following modules are used only by the test suite. They are not compiled int
 | `github.com/stretchr/testify` | MIT | [Link](https://github.com/stretchr/testify/blob/v1.12.1/LICENSE) |
 | `github.com/stretchr/testify/internal/difflib` | BSD-3-Clause | [Link](https://github.com/stretchr/testify/blob/v1.12.1/internal/difflib/LICENSE) |
 | `github.com/stretchr/testify/internal/spew` | ISC | [Link](https://github.com/stretchr/testify/blob/v1.12.1/internal/spew/LICENSE) |
-| `go.yaml.in/yaml/v3` | MIT | [Link](https://github.com/yaml/go-yaml/blob/v3.0.5/LICENSE) |
+| `go.yaml.in/yaml/v3` | MIT | [Link](https://github.com/yaml/go-yaml/blob/v3.0.6/LICENSE) |
 
 ## Vendored source (in-tree)
 
