@@ -16,3 +16,4 @@
 /.claude/   export-ignore
 /.vscode/   export-ignore
 /drafts/    export-ignore
+/.githooks/ export-ignore

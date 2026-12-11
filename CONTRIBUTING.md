@@ -157,7 +157,26 @@ make build
 ## Running the checks locally
 
 The [`Makefile`](./Makefile) targets mirror the CI workflows, so a clean run here is a good
-predictor of a green pull request:
+predictor of a green pull request. `make precommit` runs all of them, in the order that fails
+fastest:
+
+```sh
+make precommit      # build, vet, test, lint, govulncheck, gosec, reuse, drift checks
+make precommit-full # the above plus repack-check — needs gcc, pkg-config, libnss3-dev
+make hooks          # installs the pre-commit hook that runs `make precommit`
+```
+
+`make hooks` points `core.hooksPath` at [`.githooks/`](./.githooks), so the hook is the committed
+file rather than a copy in `.git/hooks`, and editing it needs no reinstall. The hook skips itself
+while git is rewriting history — a commit replayed by `git rebase --exec`, a cherry-pick or a merge
+was checked when it was written. `git commit --no-verify` skips it too; use that only for a commit
+you have already gated.
+
+Every target reads the toolchain pin in [`.go-version`](./.go-version) — the same file CI's
+`setup-go` reads — so `make` and CI compile and scan with the same Go. That matters for
+`govulncheck` in particular: its standard-library findings are derived from the toolchain in use,
+and the vulnerability database moves independently of this code, so a tree that passed last week can
+fail today with no edit at all.
 
 | Command | What it runs | CI counterpart |
 |---|---|---|
@@ -168,10 +187,18 @@ predictor of a green pull request:
 | `make lint` | `golangci-lint run ./...` against [`.golangci.yml`](./.golangci.yml) | `lint.yml` |
 | `make lint-fix` | the same, auto-fixing what can be fixed mechanically | — |
 | `make govulncheck` | reachability-aware vulnerability scan | `govulncheck.yml` |
-| `make notices` | regenerates [`NOTICE.md`](./NOTICE.md) | — |
+| `make gosec` | static security analysis | `gosec.yml` |
 | `make reuse` | `reuse lint` plus the `LICENSE` → `LICENSES/` drift checks | `reuse.yml` |
 | `make repack-check` | builds and tests against the repacked `pkcs11-go` a Debian package uses | `repack.yml` |
+| `make notices` | regenerates [`NOTICE.md`](./NOTICE.md) — see the note below | — |
 | `make sbom` | regenerates the CycloneDX SBOM | `release.yml` |
+
+`make notices` needs `go-licenses`, which cannot run on go1.27.4 or later (it treats the standard
+library's `weak` package as fatal because it carries no module information). It is the only check
+here without a working tool, so it is not part of `make precommit`; `scripts/check-notices.sh`
+guards the file instead, verifying that every imported module has a row at the version the graph
+resolves and that no row survives for a module nothing imports. It cannot check the licence column —
+that stays a human judgement made when the target runs.
 
 CodeQL, native GitHub secret scanning, dependency review and the OpenSSF Scorecard gate also run
 on every pull request; they need no local setup, but a Scorecard regression (for example, an

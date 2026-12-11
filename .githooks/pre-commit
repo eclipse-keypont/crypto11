@@ -1,0 +1,30 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Thales Group and the crypto11 Contributors
+# SPDX-FileCopyrightText: 2026 The Eclipse Foundation KeyPont project maintainers
+# SPDX-License-Identifier: MIT
+#
+# Runs `make precommit` — build, vet, test, lint, govulncheck, gosec, reuse and
+# the generated-file drift checks — before git creates a commit. Installed with
+# `make hooks`, which points core.hooksPath here so this file is the single
+# definition every checkout shares.
+#
+# --no-verify skips it. So does a history rewrite: a commit being replayed by
+# rebase, cherry-pick, revert or merge was already checked when it was written,
+# and `git rebase --exec 'git commit --amend ...'` would otherwise pay the gate
+# once per commit of the branch.
+
+set -eu
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+gitdir=$(git rev-parse --git-dir)
+for state in rebase-merge rebase-apply CHERRY_PICK_HEAD REVERT_HEAD MERGE_HEAD; do
+    if [ -e "$gitdir/$state" ]; then
+        echo "pre-commit: skipping the gate while git rewrites history ($state)"
+        exit 0
+    fi
+done
+
+echo "pre-commit: running 'make precommit' (git commit --no-verify skips it)"
+exec make --no-print-directory precommit

@@ -223,6 +223,9 @@ A `Makefile` wraps the common developer commands:
 
 | Target                       | Description                                                                               |
 |------------------------------|-------------------------------------------------------------------------------------------|
+| `make precommit`             | Everything CI runs: build, vet, test, lint, govulncheck, gosec, reuse, drift checks        |
+| `make precommit-full`        | The above, plus `repack-check` (needs gcc, pkg-config, `libnss3-dev`)                      |
+| `make hooks`                 | Installs `.githooks/pre-commit`, so `make precommit` runs before every commit              |
 | `make build`                 | `go build ./...`                                                                          |
 | `make test`                  | `go test ./...` (see [Testing Guidance](#testing-guidance) below for HSM-backed coverage) |
 | `make lint`                  | Runs `golangci-lint` (v2) against `.golangci.yml`, same checks as CI                      |

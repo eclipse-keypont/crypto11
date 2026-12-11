@@ -13,6 +13,27 @@ All notable changes to crypto11 are documented in this file. For the full commit
 
 ### Added
 
+- **`make precommit`: one command for every check CI runs.** Build, vet, test, lint,
+  `govulncheck`, `gosec`, `reuse` and two generated-file drift checks, in the order that fails
+  fastest; `make precommit-full` adds `repack-check`. `make hooks` installs a pre-commit hook
+  through `core.hooksPath`, so the hook is the committed file in `.githooks/` rather than a copy in
+  `.git/hooks`, and it steps aside while git rewrites history (`rebase --exec`, cherry-pick, merge)
+  because those commits were checked when they were written. A "green locally" that skips a check
+  is how a red pull request gets opened; the gate exists so that phrase has a fixed meaning.
+
+  Two of the checks are drift guards rather than builds: `check-tidy` regenerates `go.mod`/`go.sum`
+  into a scratch copy and compares, and `check-notices` (`scripts/check-notices.sh`) verifies that
+  `NOTICE.md` lists every imported module at the version the graph resolves and nothing stale — it
+  needs no tool beyond the `go` command, because `go-licenses` cannot run on go1.27.4 or later (it
+  treats the standard library's `weak` package as fatal for carrying no module information).
+  `make notices` still regenerates the file and remains the point where the licence column, a
+  human judgement, is decided. The same check runs in the REUSE workflow, so the drift cannot reach
+  a tag.
+
+- **The `Makefile` pins the toolchain from `.go-version`,** the same file CI's `setup-go` reads, and
+  exports `GOTOOLCHAIN` so every target uses it. `govulncheck`'s standard-library findings are
+  derived from the toolchain in use: run under a different Go, the same commit can pass or fail.
+
 - **REUSE 3.3 compliance.** Every file now declares its copyright holder and licence with
   `SPDX-FileCopyrightText` and `SPDX-License-Identifier` tags, the licence texts live in
   `LICENSES/` (`MIT.txt` for the original code, `Apache-2.0.txt` for the vendored `internal/pool`),

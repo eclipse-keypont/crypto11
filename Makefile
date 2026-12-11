@@ -2,7 +2,9 @@
 # SPDX-FileCopyrightText: 2026 The Eclipse Foundation KeyPont project maintainers
 # SPDX-License-Identifier: MIT
 
-.PHONY: build vet test fuzz lint lint-fix govulncheck gosec reuse repack-check notices sbom version release
+.PHONY: precommit precommit-full hooks check-tidy check-notices \
+        build vet test fuzz lint lint-fix govulncheck gosec reuse repack-check \
+        notices sbom version release
 
 # ── Tool preconditions ───────────────────────────────────────────────────────
 # $(call require,<binary>,<how to install it>) — fail early with an install hint.
@@ -21,6 +23,76 @@ if [ $$? -eq 127 ]; then \
     exit 1; \
 fi
 endef
+
+# ── Toolchain ────────────────────────────────────────────────────────────────
+# `.go-version` is the one place the build toolchain is pinned — CI's setup-go
+# reads it too. Exported so every recipe below uses it and not whatever `go`
+# happens to be on PATH: govulncheck's standard-library findings are derived from
+# the toolchain in use, so a gate run under a different Go can pass on the same
+# commit that CI fails. An explicit GOTOOLCHAIN in the environment wins, which is
+# what CI sets (it has already installed the pin).
+GO_VERSION := $(strip $(shell cat .go-version 2>/dev/null))
+ifneq ($(GO_VERSION),)
+GOTOOLCHAIN ?= go$(GO_VERSION)
+export GOTOOLCHAIN
+endif
+
+# ── Local gate ───────────────────────────────────────────────────────────────
+# One target that runs every check CI runs, so "green locally" means "green in
+# CI" without having to know which workflow is which. Run it before you commit,
+# and not after — every check below has caught a real failure that CI then found
+# again, and the vulnerability database moves independently of this code, so a
+# tree that passed last week can fail today with no edit at all.
+#
+#   make precommit        # the everyday gate
+#   make precommit-full   # adds repack-check: needs gcc, pkg-config and the NSS
+#                         # headers (libnss3-dev), and rebuilds pkcs11-go from a
+#                         # repack, so it is the slow one
+#
+#   make hooks            # install the pre-commit hook that runs `precommit`
+#
+# Deliberately not included: `make fuzz` (unbounded by design — the seed corpora
+# already run inside `make test`), `make sbom` (a release artefact, not a
+# committed file) and the cross-architecture builds (CI's matrix, and they need no
+# crypto11 edit to stay green).
+#
+# Order matters only in that it fails fastest first; make runs prerequisites in
+# the order written and stops at the first failure.
+GATE := build vet test lint govulncheck gosec reuse check-tidy check-notices
+
+precommit: $(GATE)
+precommit-full: $(GATE) repack-check
+
+# ── Generated-file drift ─────────────────────────────────────────────────────
+# Generated files rot silently: a dependency bump moves a version and NOTICE.md
+# still points at the old tag, or somebody hand-edits the output and the next
+# regeneration deletes the edit. `check-tidy` regenerates go.mod/go.sum into a
+# scratch copy and compares, so a failing check never leaves a modified file in
+# the working tree; `check-notices` is tool-free by necessity (see
+# scripts/check-notices.sh for why go-licenses cannot be the check).
+
+check-tidy:
+	@tmp=$$(mktemp -d); cp go.mod go.sum $$tmp/; \
+	if ! go mod tidy; then cp $$tmp/go.mod go.mod; cp $$tmp/go.sum go.sum; rm -rf $$tmp; exit 1; fi; \
+	if cmp -s go.mod $$tmp/go.mod && cmp -s go.sum $$tmp/go.sum; then \
+	    rm -rf $$tmp; echo "go.mod/go.sum are tidy"; \
+	else \
+	    diff -u $$tmp/go.mod go.mod | head -40; \
+	    echo "go mod tidy would change go.mod/go.sum: run 'go mod tidy' and commit the result."; \
+	    cp $$tmp/go.mod go.mod; cp $$tmp/go.sum go.sum; rm -rf $$tmp; exit 1; \
+	fi
+
+check-notices:
+	./scripts/check-notices.sh
+
+# ── Hooks ────────────────────────────────────────────────────────────────────
+# core.hooksPath rather than a copy in .git/hooks: the hook is then the committed
+# file every checkout shares, and editing it needs no reinstall. The hook skips
+# itself while git is rewriting history (rebase, cherry-pick, revert, merge),
+# because those commits were already checked when they were written.
+hooks:
+	@git config core.hooksPath .githooks
+	@echo "core.hooksPath = .githooks — pre-commit now runs 'make precommit'"
 
 # ── Build ────────────────────────────────────────────────────────────────────
 build:
@@ -195,21 +267,31 @@ repack-check:
 #
 # Install go-licenses:
 #   go install github.com/google/go-licenses@latest
+#
+# go-licenses cannot run on go1.27.4 or later: it walks the standard library, and
+# `weak` — a package those toolchains gained — carries no module information,
+# which it treats as fatal ("Package weak does not have module info"), so the
+# target exits 1. Giving it an older GOTOOLCHAIN does not help when that toolchain
+# is a module in the cache. Until it is replaced by an in-repo generator, run this
+# target with a goenv-installed toolchain that it still tolerates and
+# GOTOOLCHAIN=local, then let scripts/check-notices.sh — which needs no tool — keep
+# the file honest in CI and in `make precommit`.
 GO_LICENSES ?= go-licenses
+NOTICE_FILE ?= NOTICE.md
 
 notices:
 	$(call require,$(GO_LICENSES),go install github.com/google/go-licenses@latest)
 	@{ pkcs11go=$$(go list -m -f '{{.Version}}' github.com/eclipse-keypont/pkcs11-go); \
-	   $(GO_LICENSES) report ./... --ignore github.com/eclipse-keypont/crypto11 --template go-licenses.tpl > NOTICE.md.tmp && \
-	   $(GO_LICENSES) report ./... --include_tests --ignore github.com/eclipse-keypont/crypto11 --template go-licenses.tpl > NOTICE.md.all.tmp && \
-	   ( grep -vxF -f NOTICE.md.tmp NOTICE.md.all.tmp || true ) > NOTICE.md.test.tmp && \
-	   cat NOTICE.md.tmp > NOTICE.md.new && \
-	   { [ ! -s NOTICE.md.test.tmp ] || { printf '\n## Test-only dependencies\n\nThe following modules are used only by the test suite. They are not compiled into the released artifact and are therefore not part of what consumers link against.\n\n| Package | License | License URL |\n|---------|---------|-------------|\n' >> NOTICE.md.new && cat NOTICE.md.test.tmp >> NOTICE.md.new; }; } && \
-	   printf '\n## Vendored source (in-tree)\n\nThe following code is copied directly into this repository and is not a Go module dependency, so it is not covered by the table above.\n\n| Path | Origin | License | License file |\n|------|--------|---------|--------------|\n| `internal/pool` | `github.com/thales-e-security/pool` (extracted from `vitess.io/vitess`) | Apache-2.0 | [internal/pool/LICENSE](internal/pool/LICENSE) |\n' >> NOTICE.md.new && \
-	   printf '\n## Headers, and what this table does not cover\n\ncrypto11 contains no C and ships no PKCS #11 headers: everything in this repository is MIT, or Apache-2.0 for `internal/pool`. The cgo in a crypto11 build comes from `github.com/eclipse-keypont/pkcs11-go`, which vendors three PKCS #11 headers that are OASIS-copyrighted and not modifiable. That module records them under the local identifier `LicenseRef-OASIS-IPR-Policy`, so the MIT row above describes its Go code only — the licence a scan of its `LICENSE` file reports.\n\nThe full notice, and the digests of those three headers, are in the NOTICE.md of that module:\n\n    https://github.com/eclipse-keypont/pkcs11-go/blob/%s/NOTICE.md\n\nA distribution that cannot ship them — Debian main, which requires modifiability — builds `pkcs11-go` against the PKCS #11 headers of NSS (Network Security Services) instead. Those are MPL-2.0 and carry the legacy RSA Security notice as well; `make repack-check` exercises that build, and "Packaging for distributions" in README.md explains what changes.\n' "$$pkcs11go" >> NOTICE.md.new && \
-	   mv NOTICE.md.new NOTICE.md; } || { rm -f NOTICE.md.tmp NOTICE.md.all.tmp NOTICE.md.test.tmp NOTICE.md.new; exit 1; }
-	@rm -f NOTICE.md.tmp NOTICE.md.all.tmp NOTICE.md.test.tmp
-	@echo "NOTICE.md generated"
+	   $(GO_LICENSES) report ./... --ignore github.com/eclipse-keypont/crypto11 --template go-licenses.tpl > $(NOTICE_FILE).tmp && \
+	   $(GO_LICENSES) report ./... --include_tests --ignore github.com/eclipse-keypont/crypto11 --template go-licenses.tpl > $(NOTICE_FILE).all.tmp && \
+	   ( grep -vxF -f $(NOTICE_FILE).tmp $(NOTICE_FILE).all.tmp || true ) > $(NOTICE_FILE).test.tmp && \
+	   cat $(NOTICE_FILE).tmp > $(NOTICE_FILE).new && \
+	   { [ ! -s $(NOTICE_FILE).test.tmp ] || { printf '\n## Test-only dependencies\n\nThe following modules are used only by the test suite. They are not compiled into the released artifact and are therefore not part of what consumers link against.\n\n| Package | License | License URL |\n|---------|---------|-------------|\n' >> $(NOTICE_FILE).new && cat $(NOTICE_FILE).test.tmp >> $(NOTICE_FILE).new; }; } && \
+	   printf '\n## Vendored source (in-tree)\n\nThe following code is copied directly into this repository and is not a Go module dependency, so it is not covered by the table above.\n\n| Path | Origin | License | License file |\n|------|--------|---------|--------------|\n| `internal/pool` | `github.com/thales-e-security/pool` (extracted from `vitess.io/vitess`) | Apache-2.0 | [internal/pool/LICENSE](internal/pool/LICENSE) |\n' >> $(NOTICE_FILE).new && \
+	   printf '\n## Headers, and what this table does not cover\n\ncrypto11 contains no C and ships no PKCS #11 headers: everything in this repository is MIT, or Apache-2.0 for `internal/pool`. The cgo in a crypto11 build comes from `github.com/eclipse-keypont/pkcs11-go`, which vendors three PKCS #11 headers that are OASIS-copyrighted and not modifiable. That module records them under the local identifier `LicenseRef-OASIS-IPR-Policy`, so the MIT row above describes its Go code only — the licence a scan of its `LICENSE` file reports.\n\nThe full notice, and the digests of those three headers, are in the NOTICE.md of that module:\n\n    https://github.com/eclipse-keypont/pkcs11-go/blob/%s/NOTICE.md\n\nA distribution that cannot ship them — Debian main, which requires modifiability — builds `pkcs11-go` against the PKCS #11 headers of NSS (Network Security Services) instead. Those are MPL-2.0 and carry the legacy RSA Security notice as well; `make repack-check` exercises that build, and "Packaging for distributions" in README.md explains what changes.\n' "$$pkcs11go" >> $(NOTICE_FILE).new && \
+	   mv $(NOTICE_FILE).new $(NOTICE_FILE); } || { rm -f $(NOTICE_FILE).tmp $(NOTICE_FILE).all.tmp $(NOTICE_FILE).test.tmp $(NOTICE_FILE).new; exit 1; }
+	@rm -f $(NOTICE_FILE).tmp $(NOTICE_FILE).all.tmp $(NOTICE_FILE).test.tmp
+	@echo "$(NOTICE_FILE) generated"
 
 # ── SBOM ─────────────────────────────────────────────────────────────────────
 # Generates a CycloneDX 1.6 SBOM and records the one licence a scanner cannot
