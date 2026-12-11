@@ -127,17 +127,18 @@ jobs:
       # Test-only dependencies are excluded — they are not part of what a
       # consumer of the library links against.
       #
-      # -noserial -notimestamp drop the two nondeterministic fields, so the SBOM
-      # is byte-reproducible from the tagged commit (see `make sbom`).
+      # `make sbom`, not the tool directly: it also records the licence the scan
+      # cannot see (pkcs11-go's OASIS headers), so the release runs exactly the
+      # command documented for auditors. -noserial -notimestamp keep the output
+      # byte-reproducible from the tagged commit.
       - name: Generate CycloneDX SBOM
         id: sbom
         run: |
           go install "github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@${CDX_GOMOD_VERSION}"
           name="crypto11-${GITHUB_REF_NAME}.cdx.json"
-          "$(go env GOPATH)/bin/cyclonedx-gomod" mod \
-            -json -licenses -std -type library \
-            -noserial -notimestamp \
-            -output "${name}" .
+          make sbom \
+            SBOM_FILE="${name}" \
+            CYCLONEDX_GOMOD="$(go env GOPATH)/bin/cyclonedx-gomod"
           echo "name=${name}" >> "$GITHUB_OUTPUT"
 
       - name: Generate checksums

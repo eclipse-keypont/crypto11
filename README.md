@@ -720,17 +720,37 @@ archive (see [Verifying release artifacts](#verifying-release-artifacts)). It de
 * its build-time dependency graph — `pkcs11-go` and `pkg/errors` — as `pkg:golang/...` PackageURLs;
 * the **Go standard library** as a component (`pkg:golang/std@goX.Y.Z`), so stdlib CVEs stay visible to SBOM
   consumers, matching what `govulncheck` covers;
-* detected **licenses**, recorded as CycloneDX evidence rather than assertions (detection is heuristic).
+* detected **licenses**, recorded as CycloneDX evidence rather than assertions (detection is heuristic), plus
+  **declared** licences the scan gets wrong or cannot see:
+  * `crypto11` itself is `MIT` and `Apache-2.0` — the scan reaches `internal/pool/LICENSE` first and would
+    otherwise label the whole module Apache-2.0;
+  * `pkcs11-go` is `MIT` and `LicenseRef-OASIS-IPR-Policy`, because it vendors three OASIS headers that are not
+    MIT and are declared in its own `REUSE.toml`, not its `LICENSE` file.
+
+  The two fields can disagree, and that is expected: `evidence` says what `cyclonedx-gomod` detected, and its
+  detector reports a **single** licence per component — the highest-confidence match, ties broken alphabetically.
+  A tree that is REUSE-compliant necessarily carries more than one licence text under `LICENSES/`, so this
+  module reads as `Apache-2.0` there (`Apache-2.0` sorts before `MIT`) while being MIT in fact. `evidence` is
+  left as the tool's view rather than rewritten; `licenses` is the field to read.
+
+  Declarations are structured entries, one object per licence, with an SPDX `id` or — where there is no SPDX
+  identifier — a `name`. That is the schema's “list of licenses” form of `licenseChoice`; the alternative is a
+  single SPDX expression string, which is less useful to a machine reader and cannot be mixed with the list.
 
 Test-only dependencies (`testify` and friends) are deliberately excluded: they are not part of what a consumer of
 the library links against, and including them produces false positives in downstream vulnerability scanners.
 
-Regenerate the SBOM yourself with the same flags CI uses:
+Regenerate the SBOM yourself with the same command CI runs:
 
 ```sh
 go install github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.10.0
 make sbom          # writes crypto11.cdx.json
 ```
+
+`make sbom` is the whole pipeline: `cyclonedx-gomod`, then
+[`tools/sbom-licences`](./tools/sbom-licences) to add the declared licence. That second step is why the artifact
+is not raw `cyclonedx-gomod` output — the tool reads a module's `LICENSE` and cannot see `LICENSES/` or REUSE
+metadata. It rewrites only when the entry is missing, so the output stays byte-reproducible:
 
 The SBOM is generated with `-noserial -notimestamp`, so it is byte-reproducible from the tagged commit — checking
 out `vX.Y.Z` and running `make sbom` on linux/amd64 yields the same content as the published artifact (the

@@ -212,9 +212,10 @@ notices:
 	@echo "NOTICE.md generated"
 
 # ── SBOM ─────────────────────────────────────────────────────────────────────
-# Generates a CycloneDX 1.6 SBOM with the exact same flags as the release
-# workflow (.github/workflows/release.yml), so an auditor can regenerate the
-# published crypto11-vX.Y.Z.cdx.json from the tagged source and compare hashes.
+# Generates a CycloneDX 1.6 SBOM and records the one licence a scanner cannot
+# see in it. The release workflow runs this same target, so an auditor can
+# regenerate the published crypto11-vX.Y.Z.cdx.json from the tagged source and
+# compare hashes.
 #
 # -std includes the Go standard library as a component (stdlib CVEs stay visible
 # to SBOM consumers); -licenses records detected licenses as evidence; test-only
@@ -222,6 +223,16 @@ notices:
 # -noserial -notimestamp drop the two nondeterministic fields, making the output
 # byte-reproducible for a given tag on a given GOOS/GOARCH (purls carry
 # goos/goarch qualifiers, so regenerate on linux/amd64 to match the release).
+#
+# tools/sbom-licences then adds a *declared* licences list to both components,
+# because the scan's findings are wrong in two ways: it reads pkcs11-go's LICENSE
+# and reports MIT, missing the three OASIS headers that module vendors under
+# LicenseRef-OASIS-IPR-Policy, and it reaches internal/pool/LICENSE and reports
+# crypto11 itself as Apache-2.0 when the module is MIT. The declarations come
+# from the same metadata NOTICE.md describes, are structured entries (an SPDX id,
+# or a name where there is none) rather than one expression string, and validate
+# against CycloneDX's bom-1.6.schema.json. Deterministic — it rewrites only when
+# something is missing — so the reproducibility above still holds.
 #
 # Install cyclonedx-gomod (same version as CI):
 #   go install github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.10.0
@@ -232,6 +243,7 @@ sbom:
 	$(call require,$(CYCLONEDX_GOMOD),go install github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.10.0)
 	$(CYCLONEDX_GOMOD) mod -json -licenses -std -type library \
 	    -noserial -notimestamp -output $(SBOM_FILE) .
+	go run ./tools/sbom-licences $(SBOM_FILE)
 	@echo "$(SBOM_FILE) generated"
 
 # ── Release ───────────────────────────────────────────────────────────────────

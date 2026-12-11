@@ -48,6 +48,20 @@ All notable changes to crypto11 are documented in this file. For the full commit
 
 ### Fixed
 
+- **The published SBOM now declares the right licences for both components.** `cyclonedx-gomod`
+  reports what it can see: it read `LICENSE` and reported `pkcs11-go` as MIT-only, missing the three
+  OASIS PKCS #11 headers that module vendors under `LicenseRef-OASIS-IPR-Policy`; and for crypto11
+  itself it reached `internal/pool/LICENSE` and labelled the module Apache-2.0, when the module is
+  MIT and only that vendored directory is Apache-2.0. `make sbom` now runs
+  [`tools/sbom-licences`](./tools/sbom-licences) after the scan, which adds a *declared* `licenses`
+  list to both components — `MIT`, `Apache-2.0` for crypto11; `MIT`,
+  `LicenseRef-OASIS-IPR-Policy` for the dependency — leaving detection in `evidence` as what the
+  tool saw. The entries are structured, one object per licence with an SPDX `id` or a `name`, the
+  schema's “list of licenses” form rather than a single expression string; the output validates
+  against `bom-1.6.schema.json`. The release workflow calls `make sbom` instead of repeating the
+  tool's flags, and the step rewrites only when something is missing, so byte-reproducibility is
+  unchanged.
+
 - **`make notices` no longer produces a [`NOTICE.md`](./NOTICE.md) that fails `reuse lint`.** The
   SPDX block now lives in the `go-licenses.tpl` template body, so regenerating the file keeps it.
   Editing the generated output alone would have lost it on the next run.
