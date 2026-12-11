@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: 2026 Thales Group and the crypto11 Contributors
+# SPDX-FileCopyrightText: 2026 The Eclipse Foundation KeyPont project maintainers
+# SPDX-License-Identifier: MIT
+
+name: Repack check
+
+# Builds and tests crypto11 the way a distribution that cannot ship the OASIS
+# PKCS #11 headers builds it. crypto11 has no cgo of its own — the cgo is in
+# github.com/eclipse-keypont/pkcs11-go — so Debian repacks those headers out of
+# that module, makes its system-header mode unconditional and regenerates its
+# constants from NSS. Nothing in this repository changes, which is precisely why
+# it needs a job: the build every test here performs is not the build that
+# package performs.
+#
+# debian:sid, not ubuntu-latest, so NSS, the compiler and the Go toolchain are
+# the versions the archive actually uses. `make repack-check` prints the recipe
+# it replays; scripts/repack-check.sh explains and guards each step.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  # Allows the Release pipeline to gate a tag on a packageable tree.
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  debian-sid:
+    name: Repack check (debian:sid)
+    runs-on: ubuntu-latest
+    container: debian:sid
+    env:
+      # Debian builds must never fetch a toolchain; the same must hold here, or
+      # a run could pass on a Go version no archive has.
+      GOTOOLCHAIN: local
+    steps:
+      # git is not in debian:sid, and actions/checkout needs it. libnss3-dev is
+      # what the recipe builds against; pkg-config is how it finds the NSPR
+      # include directory NSS's pkcs11.h drags in.
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates git golang-go gcc libc6-dev make pkg-config libnss3-dev
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Repack the dependency, then vet, build and test
+        run: make repack-check

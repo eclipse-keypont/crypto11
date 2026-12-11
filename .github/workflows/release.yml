@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Thales Group and the crypto11 Contributors
+# SPDX-FileCopyrightText: 2026 The Eclipse Foundation KeyPont project maintainers
+# SPDX-License-Identifier: MIT
+
 name: Release
 
 # Source-release supply-chain pipeline for the library. On a v* tag:
@@ -35,8 +39,9 @@ permissions:
 
 jobs:
   # -- 0. Quality gates — a tag must not ship if these fail ------------------
-  # Reuse the existing Lint and Vulnerability-Scan workflows (workflow_call) so
-  # the release runs exactly the same checks as CI, with no duplicated logic.
+  # Reuse the existing Lint, Vulnerability-Scan, Security-Scan, REUSE and Repack
+  # workflows (workflow_call) so the release runs exactly the same checks as CI,
+  # with no duplicated logic.
   lint:
     name: Lint gate
     permissions:
@@ -55,10 +60,27 @@ jobs:
       contents: read
     uses: ./.github/workflows/gosec.yml
 
+  # A released source archive carries the SPDX tags a packager reads, so an
+  # incomplete tree must fail here rather than reach a tag.
+  reuse:
+    name: REUSE gate
+    permissions:
+      contents: read
+    uses: ./.github/workflows/reuse.yml
+
+  # The build a Debian package performs is not the build CI's other jobs
+  # perform: the cgo comes from a repacked pkcs11-go. A tag whose dependency
+  # cannot be built that way is a tag no distribution can package.
+  repack:
+    name: Repack gate
+    permissions:
+      contents: read
+    uses: ./.github/workflows/repack.yml
+
   # -- 1. Build, checksum, sign, and publish the source archive --------------
   build:
     name: Build & sign source archive + SBOM
-    needs: [lint, govulncheck, gosec]
+    needs: [lint, govulncheck, gosec, reuse, repack]
     runs-on: ubuntu-latest
     permissions:
       contents: write  # create the GitHub Release and upload assets
@@ -105,17 +127,18 @@ jobs:
       # Test-only dependencies are excluded — they are not part of what a
       # consumer of the library links against.
       #
-      # -noserial -notimestamp drop the two nondeterministic fields, so the SBOM
-      # is byte-reproducible from the tagged commit (see `make sbom`).
+      # `make sbom`, not the tool directly: it also records the licence the scan
+      # cannot see (pkcs11-go's OASIS headers), so the release runs exactly the
+      # command documented for auditors. -noserial -notimestamp keep the output
+      # byte-reproducible from the tagged commit.
       - name: Generate CycloneDX SBOM
         id: sbom
         run: |
           go install "github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@${CDX_GOMOD_VERSION}"
           name="crypto11-${GITHUB_REF_NAME}.cdx.json"
-          "$(go env GOPATH)/bin/cyclonedx-gomod" mod \
-            -json -licenses -std -type library \
-            -noserial -notimestamp \
-            -output "${name}" .
+          make sbom \
+            SBOM_FILE="${name}" \
+            CYCLONEDX_GOMOD="$(go env GOPATH)/bin/cyclonedx-gomod"
           echo "name=${name}" >> "$GITHUB_OUTPUT"
 
       - name: Generate checksums

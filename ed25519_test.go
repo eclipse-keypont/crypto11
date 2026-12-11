@@ -154,7 +154,9 @@ func TestEd25519ConcurrentSign(t *testing.T) {
 	pub := key.Public().(ed25519.PublicKey)
 	var wg sync.WaitGroup
 	for worker := range 16 {
-		wg.Go(func() {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
 			for n := range 50 {
 				message := []byte(fmt.Sprintf("worker %d, message %d", worker, n))
 				sig, err := key.Sign(nil, message, crypto.Hash(0))
@@ -165,7 +167,7 @@ func TestEd25519ConcurrentSign(t *testing.T) {
 					return
 				}
 			}
-		})
+		}()
 	}
 	wg.Wait()
 }

@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2026 Thales Group and the crypto11 Contributors
+# SPDX-FileCopyrightText: 2026 The Eclipse Foundation KeyPont project maintainers
+# SPDX-License-Identifier: MIT
+#
+# Attributes for `git archive`, which is what the release workflow publishes as
+# the source archive. CI configuration and editor/agent settings are not source:
+# someone unpacking the tarball — a distribution packager, an auditor — should
+# find the module, not nine workflows.
+#
+# The documentation stays: README and CONTRIBUTING both point at the .env and
+# crypto11.config.json templates, so removing them would leave dangling advice.
+#
+# Nothing here affects a clone, and nothing here is a licence declaration; that
+# lives in the SPDX tags and REUSE.toml.
+/.github/   export-ignore
+/.claude/   export-ignore
+/.vscode/   export-ignore
+/drafts/    export-ignore
+/.githooks/ export-ignore

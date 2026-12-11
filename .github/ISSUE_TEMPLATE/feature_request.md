@@ -7,6 +7,12 @@ assignees: ''
 
 ---
 
+<!--
+SPDX-FileCopyrightText: 2026 Thales Group and the crypto11 Contributors
+SPDX-FileCopyrightText: 2026 The Eclipse Foundation KeyPont project maintainers
+SPDX-License-Identifier: MIT
+-->
+
 ## Is your feature request related to a problem? Please describe.
 > A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
 

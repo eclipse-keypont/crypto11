@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 Thales Group and the crypto11 Contributors
+SPDX-FileCopyrightText: 2026 The Eclipse Foundation KeyPont project maintainers
+SPDX-License-Identifier: MIT
+-->
+
 # Crypto11
 
 <!-- Badges: every one is drawn by shields.io with style=flat-square, so they share a height, a
@@ -217,13 +223,140 @@ A `Makefile` wraps the common developer commands:
 
 | Target                       | Description                                                                               |
 |------------------------------|-------------------------------------------------------------------------------------------|
+| `make precommit`             | Everything CI runs: build, vet, test, lint, govulncheck, gosec, reuse, drift checks        |
+| `make precommit-full`        | The above, plus `repack-check` (needs gcc, pkg-config, `libnss3-dev`)                      |
+| `make hooks`                 | Installs `.githooks/pre-commit`, so `make precommit` runs before every commit              |
 | `make build`                 | `go build ./...`                                                                          |
 | `make test`                  | `go test ./...` (see [Testing Guidance](#testing-guidance) below for HSM-backed coverage) |
 | `make lint`                  | Runs `golangci-lint` (v2) against `.golangci.yml`, same checks as CI                      |
 | `make lint-fix`              | Runs `golangci-lint` with `--fix` for mechanically-fixable findings                       |
 | `make notices`               | Regenerates [`NOTICE.md`](./NOTICE.md) via `go-licenses`                                |
+| `make reuse`                 | `reuse lint` plus the `LICENSE` → `LICENSES/` drift checks, same checks as CI             |
 | `make version`               | Prints the most recent git tag                                                            |
 | `make release VERSION=x.y.z` | Creates a signed `vx.y.z` tag and pushes it, triggering the release workflow              |
+
+# Licensing hygiene
+
+Every file declares its copyright holder and its licence under the
+[REUSE specification](https://reuse.software) v3.3 — the `SPDX-FileCopyrightText` and
+`SPDX-License-Identifier` tags at the top of each file are what tooling reads, not decoration. CI
+enforces it with the same check you can run locally:
+
+```sh
+uv tool install reuse   # or: pipx install reuse
+make reuse              # reuse lint
+```
+
+The layout, and why it is split three ways:
+
+| Where | What |
+|-------|------|
+| `LICENSES/` | The licence texts `reuse` reads: `MIT.txt` for the original code, `Apache-2.0.txt` for the vendored `internal/pool` |
+| inline headers | Everything else — Go, C, YAML, Markdown and dotfile alike |
+| [`REUSE.toml`](./REUSE.toml) | The three files that have no comment syntax that survives their own tooling: `go.sum`, `crypto11.config.json.template`, `go-licenses.tpl` |
+
+Two invariants are checked by `make reuse` and by the [REUSE workflow](./.github/workflows/reuse.yml):
+
+- `LICENSES/MIT.txt` is a verbatim copy of the root [`LICENSE`](./LICENSE), and
+  `LICENSES/Apache-2.0.txt` of [`internal/pool/LICENSE`](./internal/pool/LICENSE). `reuse` reads
+  `LICENSES/` only, so an edit to one side and not the other makes the machine-readable answer and
+  the licence a human reads disagree.
+- [`NOTICE.md`](./NOTICE.md) is **generated**, so its SPDX block lives in the template body
+  ([`go-licenses.tpl`](./go-licenses.tpl)); editing only the output loses the block on the next
+  `make notices`.
+
+This is not bookkeeping for its own sake: a downstream package derives its machine-readable
+`debian/copyright` (or RPM `License:` field) from these tags, and a file that arrives without one
+becomes a licence question in the archive instead of a red build here.
+
+# Packaging for distributions
+
+crypto11 is a Go library with no C of its own, and it is deliberately boring to package. What is not
+boring is its dependency: the cgo in a crypto11 build comes from
+[`pkcs11-go`](https://github.com/eclipse-keypont/pkcs11-go), whose vendored PKCS #11 headers are
+OASIS-copyrighted and not modifiable, so they are not in Debian `main`.
+
+## The source package
+
+Nothing to exclude. This repository redistributes no OASIS file, so `debian/copyright` needs no
+`Files-Excluded` — that belongs to the `pkcs11-go` source package, which carries the headers.
+
+`debian/copyright` follows from the SPDX tags (see [Licensing hygiene](#licensing-hygiene)), and is
+roughly:
+
+```
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: crypto11
+Source: https://github.com/eclipse-keypont/crypto11
+
+Files: *
+Copyright: 2026 Thales Group and the crypto11 Contributors
+           2026 The Eclipse Foundation KeyPont project maintainers
+License: MIT
+
+Files: internal/pool/*
+Copyright: 2017 Google Inc.
+           2026 Thales Group
+           2026 The Eclipse Foundation KeyPont project maintainers
+License: Apache-2.0
+```
+
+A GitHub source archive or the module proxy zip both work here; unlike `pkcs11-go` there is nothing
+to strip. Tags are signed, so `debian/watch` may follow either.
+
+## The dependency
+
+Debian builds `pkcs11-go` from a tree with the OASIS headers repacked out, its system-header mode
+made unconditional and its constants regenerated from NSS's `pkcs11t.h` — the recipe in that
+module's README, replayed by its `make repack-check`. **crypto11 passes no build tag**: a tag cannot
+propagate, because a dependent package compiles the dependency's cgo code itself. `go.mod` therefore
+requires `pkcs11-go` **v1.6.2 or later**: v1.6.0 is the release where generation became independent
+of the header set, v1.6.1 closes a silent-failure mode in that recipe — `platform.h` carried its
+include target in a macro named `PKCS11_H`, so a header set whose own include guard is also
+`PKCS11_H` would find the guard already defined, skip its entire body, and leave cgo unable to
+resolve any `CK_*` type; both sets this module tests against guard with `_PKCS11_H_`, so nothing
+failed here, but a packager building against a third set would not have been so lucky. v1.6.2 only
+moves that module's own build toolchain to go1.27.5 for `GO-2026-7038`, which changes nothing a
+consumer compiles — it is the floor because it is what this module is tested against.
+
+Two consequences for the `debian/` files:
+
+- **`Depends: libnss3-dev, pkg-config` on the `-dev` package**, not just `Build-Depends`: every
+  package that imports crypto11 also compiles `pkcs11-go`'s cgo code, and needs the system headers
+  to do it.
+- **`export GOTOOLCHAIN = local` in `debian/rules`.** The `go` directive's floor is Go 1.24 (set by
+  `weak` and `crypto/mlkem`), nothing in the module graph carries a `toolchain` directive, and a
+  switch would be a network access during the build.
+
+## Verifying it
+
+```sh
+make repack-check
+```
+
+repacks the `pkcs11-go` from `go.mod`, points crypto11 at it with a `replace`, and runs `vet`,
+`build` and `test`. It also compares the regenerated constants with the committed ones, so a
+dependency whose generated API depends on which header set produced it fails here rather than at
+somebody's build. Needs `gcc`, `pkg-config` and `libnss3-dev`. The
+[Repack check](./.github/workflows/repack.yml) workflow runs the same target in a `debian:sid`
+container on every pull request, and the release pipeline gates a tag on it. The recipe is
+upstream's and is expected to shrink as `pkcs11-go` absorbs more of it; the script checks each step
+before applying it and names the one that no longer applies.
+
+## Tests, and what a green run means
+
+`go test ./...` self-skips the HSM suite when no token is configured, so a plain build never needs
+one. To exercise it — as an autopkgtest should — install `softhsm2` and point the suite at it:
+
+```sh
+PKCS11_MODULE=/usr/lib/softhsm/libsofthsm2.so PKCS11_PIN=1234 go test ./...
+```
+
+`TestMain` creates ephemeral tokens in a temporary directory (through `SOFTHSM2_CONF`), so nothing is
+written to the build tree and no pre-initialised token is required. ML-KEM and ML-DSA need
+[SoftHSMv3](https://github.com/pqctoday-org/pqctoday-hsm), which no distribution ships yet; on
+SoftHSMv2 those tests skip through `skipIfMechUnsupported`, so a green run there is real coverage of
+the v2 mechanisms and no coverage of the post-quantum ones.
 
 # Testing Guidance
 
@@ -595,17 +728,37 @@ archive (see [Verifying release artifacts](#verifying-release-artifacts)). It de
 * its build-time dependency graph — `pkcs11-go` and `pkg/errors` — as `pkg:golang/...` PackageURLs;
 * the **Go standard library** as a component (`pkg:golang/std@goX.Y.Z`), so stdlib CVEs stay visible to SBOM
   consumers, matching what `govulncheck` covers;
-* detected **licenses**, recorded as CycloneDX evidence rather than assertions (detection is heuristic).
+* detected **licenses**, recorded as CycloneDX evidence rather than assertions (detection is heuristic), plus
+  **declared** licences the scan gets wrong or cannot see:
+  * `crypto11` itself is `MIT` and `Apache-2.0` — the scan reaches `internal/pool/LICENSE` first and would
+    otherwise label the whole module Apache-2.0;
+  * `pkcs11-go` is `MIT` and `LicenseRef-OASIS-IPR-Policy`, because it vendors three OASIS headers that are not
+    MIT and are declared in its own `REUSE.toml`, not its `LICENSE` file.
+
+  The two fields can disagree, and that is expected: `evidence` says what `cyclonedx-gomod` detected, and its
+  detector reports a **single** licence per component — the highest-confidence match, ties broken alphabetically.
+  A tree that is REUSE-compliant necessarily carries more than one licence text under `LICENSES/`, so this
+  module reads as `Apache-2.0` there (`Apache-2.0` sorts before `MIT`) while being MIT in fact. `evidence` is
+  left as the tool's view rather than rewritten; `licenses` is the field to read.
+
+  Declarations are structured entries, one object per licence, with an SPDX `id` or — where there is no SPDX
+  identifier — a `name`. That is the schema's “list of licenses” form of `licenseChoice`; the alternative is a
+  single SPDX expression string, which is less useful to a machine reader and cannot be mixed with the list.
 
 Test-only dependencies (`testify` and friends) are deliberately excluded: they are not part of what a consumer of
 the library links against, and including them produces false positives in downstream vulnerability scanners.
 
-Regenerate the SBOM yourself with the same flags CI uses:
+Regenerate the SBOM yourself with the same command CI runs:
 
 ```sh
 go install github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.10.0
 make sbom          # writes crypto11.cdx.json
 ```
+
+`make sbom` is the whole pipeline: `cyclonedx-gomod`, then
+[`tools/sbom-licences`](./tools/sbom-licences) to add the declared licence. That second step is why the artifact
+is not raw `cyclonedx-gomod` output — the tool reads a module's `LICENSE` and cannot see `LICENSES/` or REUSE
+metadata. It rewrites only when the entry is missing, so the output stays byte-reproducible:
 
 The SBOM is generated with `-noserial -notimestamp`, so it is byte-reproducible from the tagged commit — checking
 out `vX.Y.Z` and running `make sbom` on linux/amd64 yields the same content as the published artifact (the
