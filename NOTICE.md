@@ -10,7 +10,7 @@ This project uses the following third-party Go modules.
 
 | Package | License | License URL |
 |---------|---------|-------------|
-| `github.com/eclipse-keypont/pkcs11-go` | MIT | [Link](https://github.com/eclipse-keypont/pkcs11-go/blob/v1.6.0/LICENSE) |
+| `github.com/eclipse-keypont/pkcs11-go` | MIT | [Link](https://github.com/eclipse-keypont/pkcs11-go/blob/v1.6.1/LICENSE) |
 
 ## Test-only dependencies
 
@@ -37,6 +37,6 @@ crypto11 contains no C and ships no PKCS #11 headers: everything in this reposit
 
 The full notice, and the digests of those three headers, are in the NOTICE.md of that module:
 
-    https://github.com/eclipse-keypont/pkcs11-go/blob/v1.6.0/NOTICE.md
+    https://github.com/eclipse-keypont/pkcs11-go/blob/v1.6.1/NOTICE.md
 
 A distribution that cannot ship them — Debian main, which requires modifiability — builds `pkcs11-go` against the PKCS #11 headers of NSS (Network Security Services) instead. Those are MPL-2.0 and carry the legacy RSA Security notice as well; `make repack-check` exercises that build, and "Packaging for distributions" in README.md explains what changes.

@@ -307,9 +307,12 @@ Debian builds `pkcs11-go` from a tree with the OASIS headers repacked out, its s
 made unconditional and its constants regenerated from NSS's `pkcs11t.h` — the recipe in that
 module's README, replayed by its `make repack-check`. **crypto11 passes no build tag**: a tag cannot
 propagate, because a dependent package compiles the dependency's cgo code itself. `go.mod` therefore
-requires `pkcs11-go` **v1.6.0 or later**: the release where generation became independent of the
-header set, so the constants the archive's tree exports are the ones this module is compiled against
-today. (v1.5.2 would build, but its NSS output named the six `CKA_TRUST_*` attributes differently.)
+requires `pkcs11-go` **v1.6.1 or later**: v1.6.0 is the release where generation became independent
+of the header set, and v1.6.1 closes a silent-failure mode in that recipe — `platform.h` carried its
+include target in a macro named `PKCS11_H`, so a header set whose own include guard is also
+`PKCS11_H` would find the guard already defined, skip its entire body, and leave cgo unable to
+resolve any `CK_*` type. Both sets this module tests against guard with `_PKCS11_H_`, so nothing
+failed here; a packager building against a third set would not have been so lucky.
 
 Two consequences for the `debian/` files:
 
