@@ -39,6 +39,12 @@ All notable changes to crypto11 are documented in this file. For the full commit
 
 ### Changed
 
+- **The build and test toolchain is go1.27.5**, up from go1.27.4, for
+  [GO-2026-7038](https://pkg.go.dev/vuln/GO-2026-7038): excessive memory consumption from unused
+  JSON errors while decoding in `encoding/json`, which `crypto11.loadConfigFromFile` and
+  `tools/sbom-licences` both reach. `govulncheck` fails the build on an unfixed standard-library
+  advisory, and this one was published after the previous release candidate was cut.
+
 - **The minimum Go version is now 1.24**, down from 1.25. The `go` directive in `go.mod` is the
   floor a consumer's build honours, so it decides which Go releases can use crypto11 at all; the
   library itself only ever needed 1.24, for `weak` and `crypto/mlkem`. The 1.25 requirement came
@@ -47,6 +53,13 @@ All notable changes to crypto11 are documented in this file. For the full commit
   unnoticed.
 
 ### Fixed
+
+- **`go build ./...` in the `archlinux` CI container no longer fails with `error obtaining VCS
+  status: exit status 128`.** `go` stamps VCS metadata into binaries — and only into binaries —
+  so the step only started talking to git when this repository gained its first `main` package,
+  `tools/sbom-licences`; `go vet ./...` never stamps, which is why it passed in the same job. The
+  workspace is bind-mounted into the container and owned by another user, so git refuses to read it.
+  The bootstrap step now marks `$GITHUB_WORKSPACE` as a safe directory.
 
 - **The published SBOM now declares the right licences for both components.** `cyclonedx-gomod`
   reports what it can see: it read `LICENSE` and reported `pkcs11-go` as MIT-only, missing the three

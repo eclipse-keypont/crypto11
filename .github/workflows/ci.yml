@@ -91,8 +91,19 @@ jobs:
       # compiler those steps fail with "undefined: MechanismParams". The
       # setup-softhsmv3-pqc action installs the remaining build dependencies
       # afterwards.
+      #
+      # safe.directory: the workflow's checkout is bind-mounted into the
+      # container and owned by the host user, so git refuses to read it
+      # ("detected dubious ownership") and `go build ./...` dies with
+      # "error obtaining VCS status: exit status 128". That only started when this
+      # repository gained its first main package, tools/sbom-licences: go stamps
+      # VCS metadata into binaries, and only into binaries, which is why
+      # `go vet ./...` still passed. Trusting the workspace is the standard fix
+      # for container jobs and keeps the build identical to a normal one.
       - name: Bootstrap container prerequisites
-        run: pacman -Syu --noconfirm --needed git ca-certificates base-devel
+        run: |
+          pacman -Syu --noconfirm --needed git ca-certificates base-devel
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
