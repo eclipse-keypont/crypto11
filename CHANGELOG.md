@@ -19,6 +19,14 @@ All notable changes to crypto11 are documented in this file. For the full commit
   notice that drifted to `©`, that lost its tag form, or that says "maintainers" where the project says
   "Contributors" — and that phrasing is what a downstream `debian/copyright` quotes.
 
+### Added
+
+- Compiled examples in [`example_test.go`](./example_test.go): configure with `PinFunc`, generate an
+  RSA key pair on the token and sign, AES-GCM through `NewGCM`, and `FindKeyPair` for the path where
+  the key is provisioned out of band. They carry no `// Output:` comment, so `go test` compiles them
+  and does not run them — each needs a token, and a clean clone has none — while pkg.go.dev renders
+  them next to the API, where they cannot drift from it.
+
 ### Changed
 
 - One copyright holder, worded one way: `2026 The Eclipse Foundation KeyPont project maintainers` →
@@ -31,6 +39,21 @@ All notable changes to crypto11 are documented in this file. For the full commit
   files, where the MIT text needs it. Thales and Google notices are untouched: crypto11 carries work
   from before the contribution to the Eclipse Foundation and work since, and both are real holders
   (eclipse-keypont/pkcs11-go#80).
+
+- The README is a front page again, 819 → 265 lines. The depth moved into `docs/` as
+  [`testing.md`](./docs/testing.md) (the harness, the `PKCS11_*`/`CRYPTO11_*` table and the
+  SoftHSMv3, SoftHSM2, AWS CloudHSM, nCipher nShield and TPM recipes),
+  [`packaging.md`](./docs/packaging.md) (`debian/copyright` and the `pkcs11-go` repack a
+  distribution needs), [`releasing.md`](./docs/releasing.md) (what a release ships, how to verify it
+  and the SBOM) and [`licensing.md`](./docs/licensing.md) (REUSE and the two copyright eras). Each is
+  its README section moved out unchanged and linked from a new Documentation table; the anchor
+  references in `CONTRIBUTING.md` and `SECURITY.md` follow, and `make notices` now points its
+  packaging paragraph at `docs/packaging.md` instead of a README section that no longer exists.
+- The Makefile target table lives only in `CONTRIBUTING.md`, which had the complete one: the
+  README's copy was missing `vet`, `fuzz`, `govulncheck`, `gosec` and `sbom`.
+- `docs/releasing.md` no longer lists `github.com/pkg/errors` in the SBOM's dependency graph — it was
+  dropped in v2.0.0 — and the SBOM reproducibility paragraph is one sentence instead of a fragment
+  ending in a colon.
 
 ### Fixed
 

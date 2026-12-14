@@ -116,7 +116,7 @@ cryptographic operation, including:
 
 Every tagged release ships a keyless cosign signature, a CycloneDX SBOM and SLSA3 build provenance.
 If you need to confirm that the source you are running is what we published, see
-[Verifying release artifacts](./README.md#verifying-release-artifacts) in the README.
+[Verifying a release](./docs/releasing.md#verifying-a-release).
 
 ## Security posture
 
