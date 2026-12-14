@@ -11,6 +11,14 @@ All notable changes to crypto11 are documented in this file. For the full commit
 
 ## Unreleased
 
+### Added
+
+- `make reuse` now runs [`scripts/check-copyright.sh`](./scripts/check-copyright.sh), which fails when
+  a copyright notice is not one of the holders crypto11 uses, or when a file that can carry the Eclipse
+  KeyPont holder does not. `reuse lint` is satisfied by any holder, so on its own it cannot see a
+  notice that drifted to `©`, that lost its tag form, or that says "maintainers" where the project says
+  "Contributors" — and that phrasing is what a downstream `debian/copyright` quotes.
+
 ### Changed
 
 - One copyright holder, worded one way: `2026 The Eclipse Foundation KeyPont project maintainers` →

@@ -281,9 +281,11 @@ chain reports one holder instead of one per repository. The `Copyright (c) …` 
 the [REUSE FAQ](https://reuse.software/faq/#standard-copyright) recommends.
 
 Every file that can carry a holder carries the Eclipse KeyPont one: `.go-version` through its
-`.license` sidecar, `go.sum` and `crypto11.config.json.template` through `REUSE.toml`. `make reuse`
-does not yet check that the holder is spelled one way — `pkcs11-go` has that guard in its own
-`make reuse` ([crypto11#195](https://github.com/eclipse-keypont/crypto11/issues/195)).
+`.license` sidecar, `go.sum` and `crypto11.config.json.template` through `REUSE.toml`. Both rules are
+enforced by [`scripts/check-copyright.sh`](./scripts/check-copyright.sh), which `make reuse` runs: the
+set of holders is closed, so a `©`, a re-added `Copyright (c)` prefix, a "maintainers" or "authors"
+spelling, or a renamed umbrella fails the build — and so does a file that can carry the KeyPont holder
+and does not. `reuse lint` alone sees neither: any holder satisfies it.
 
 This is not bookkeeping for its own sake: a downstream package derives its machine-readable
 `debian/copyright` (or RPM `License:` field) from these tags, and a file that arrives without one
