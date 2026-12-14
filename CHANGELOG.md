@@ -1,6 +1,6 @@
 <!--
 SPDX-FileCopyrightText: 2026 Thales Group and the crypto11 Contributors
-SPDX-FileCopyrightText: 2026 The Eclipse Foundation KeyPont project maintainers
+SPDX-FileCopyrightText: 2026 Contributors to the Eclipse KeyPont project
 SPDX-License-Identifier: MIT
 -->
 
@@ -8,6 +8,21 @@ SPDX-License-Identifier: MIT
 
 All notable changes to crypto11 are documented in this file. For the full commit-level history see
 [GitHub Releases](https://github.com/eclipse-keypont/crypto11/releases).
+
+## Unreleased
+
+### Changed
+
+- One copyright holder, worded one way: `2026 The Eclipse Foundation KeyPont project maintainers` →
+  `2026 Contributors to the Eclipse KeyPont project`, across 110 SPDX tags, `LICENSE`,
+  `LICENSES/MIT.txt`, the `REUSE.toml` annotations, the `debian/copyright` sample in the README and
+  the "Modified by" line in `internal/pool/atomic.go`. "Contributors" because every author of a file
+  holds copyright in it, maintainer or not; the holder names the Eclipse KeyPont umbrella rather than
+  this repository, so a distribution packaging the `pkcs11-go` → `crypto11` → `gose` chain reports
+  one holder instead of one per repository. The `Copyright (c) …` form stays only in the licence
+  files, where the MIT text needs it. Thales and Google notices are untouched: crypto11 carries work
+  from before the contribution to the Eclipse Foundation and work since, and both are real holders
+  (eclipse-keypont/pkcs11-go#80).
 
 ## v2.0.3 — pkcs11-go v1.6.2, REUSE compliance and a Debian repack check
 

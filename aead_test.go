@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 The Eclipse Foundation KeyPont project maintainers
+// SPDX-FileCopyrightText: 2026 Contributors to the Eclipse KeyPont project
 // SPDX-License-Identifier: MIT
 
 package crypto11

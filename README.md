@@ -1,6 +1,6 @@
 <!--
 SPDX-FileCopyrightText: 2026 Thales Group and the crypto11 Contributors
-SPDX-FileCopyrightText: 2026 The Eclipse Foundation KeyPont project maintainers
+SPDX-FileCopyrightText: 2026 Contributors to the Eclipse KeyPont project
 SPDX-License-Identifier: MIT
 -->
 
@@ -265,6 +265,26 @@ Two invariants are checked by `make reuse` and by the [REUSE workflow](./.github
   ([`go-licenses.tpl`](./go-licenses.tpl)); editing only the output loses the block on the next
   `make notices`.
 
+## Who is named, and why some headers carry two holder lines
+
+- `2026 Thales Group and the crypto11 Contributors`
+- `2026 Contributors to the Eclipse KeyPont project`
+
+crypto11 has two eras: work Thales Group wrote before contributing the project to the Eclipse
+Foundation, and work since. Both are real, and a file carries whichever apply — the 8 Apache-2.0
+files under `internal/pool` also name the two upstream holders (`2017 Google Inc.`, `2026 Thales
+Group`) because that code is vendored. The Eclipse KeyPont line says *Contributors*: every author of
+a file holds copyright in it, whether or not they maintain it, and the holder names the umbrella
+rather than this repository, so a distribution packaging the `pkcs11-go` → `crypto11` → `gose`
+chain reports one holder instead of one per repository. The `Copyright (c) …` form appears only in
+`LICENSE` and `LICENSES/MIT.txt`, where the MIT text needs it; the tags carry the holder alone, as
+the [REUSE FAQ](https://reuse.software/faq/#standard-copyright) recommends.
+
+Every file that can carry a holder carries the Eclipse KeyPont one: `.go-version` through its
+`.license` sidecar, `go.sum` and `crypto11.config.json.template` through `REUSE.toml`. `make reuse`
+does not yet check that the holder is spelled one way — `pkcs11-go` has that guard in its own
+`make reuse` ([crypto11#195](https://github.com/eclipse-keypont/crypto11/issues/195)).
+
 This is not bookkeeping for its own sake: a downstream package derives its machine-readable
 `debian/copyright` (or RPM `License:` field) from these tags, and a file that arrives without one
 becomes a licence question in the archive instead of a red build here.
@@ -291,13 +311,13 @@ Source: https://github.com/eclipse-keypont/crypto11
 
 Files: *
 Copyright: 2026 Thales Group and the crypto11 Contributors
-           2026 The Eclipse Foundation KeyPont project maintainers
+           2026 Contributors to the Eclipse KeyPont project
 License: MIT
 
 Files: internal/pool/*
 Copyright: 2017 Google Inc.
            2026 Thales Group
-           2026 The Eclipse Foundation KeyPont project maintainers
+           2026 Contributors to the Eclipse KeyPont project
 License: Apache-2.0
 ```
 
