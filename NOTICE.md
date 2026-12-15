@@ -39,4 +39,4 @@ The full notice, and the digests of those three headers, are in the NOTICE.md of
 
     https://github.com/eclipse-keypont/pkcs11-go/blob/v1.6.2/NOTICE.md
 
-A distribution that cannot ship them — Debian main, which requires modifiability — builds `pkcs11-go` against the PKCS #11 headers of NSS (Network Security Services) instead. Those are MPL-2.0 and carry the legacy RSA Security notice as well; `make repack-check` exercises that build, and "Packaging for distributions" in README.md explains what changes.
+A distribution that cannot ship them — Debian main, which requires modifiability — builds `pkcs11-go` against the PKCS #11 headers of NSS (Network Security Services) instead. Those are MPL-2.0 and carry the legacy RSA Security notice as well; `make repack-check` exercises that build, and docs/packaging.md explains what changes.
