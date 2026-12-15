@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Thales Group and the crypto11 Contributors
-# SPDX-FileCopyrightText: 2026 The Eclipse Foundation KeyPont project maintainers
+# SPDX-FileCopyrightText: 2026 Contributors to the Eclipse KeyPont project
 # SPDX-License-Identifier: MIT
 #
 # Attributes for `git archive`, which is what the release workflow publishes as

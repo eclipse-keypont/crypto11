@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2017 Google Inc.
 // SPDX-FileCopyrightText: 2026 Thales Group
-// SPDX-FileCopyrightText: 2026 The Eclipse Foundation KeyPont project maintainers
+// SPDX-FileCopyrightText: 2026 Contributors to the Eclipse KeyPont project
 // SPDX-License-Identifier: Apache-2.0
 //
 // Vendored into crypto11 from github.com/thales-e-security/pool@v0.0.2, itself
 // extracted from vitess.io/vitess; see internal/pool/README.md for provenance.
-// Modified by Thales Group and the Eclipse Foundation KeyPont project maintainers
+// Modified by Thales Group and Contributors to the Eclipse KeyPont project
 // in 2026: reimplemented on top of Go's native typed atomics (sync/atomic.Int64 /
 // atomic.Bool). This removes the 64-bit alignment footgun of the original
 // hand-rolled version (which required atomic fields to be manually placed first
