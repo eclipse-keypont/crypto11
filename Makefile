@@ -208,6 +208,12 @@ gosec:
 # LICENSES/ only, so this target fails if either pair drifts apart: copy the
 # original over the copy when editing one.
 #
+# scripts/check-copyright.sh is the other half: `reuse lint` is satisfied by any
+# holder, so it cannot see a notice that drifted to "©", or that lost its
+# "Copyright (c)" prefix, or that says "maintainers" where the project says
+# "Contributors". That script pins the closed set of holders crypto11 uses and
+# requires every file that can carry one to carry the Eclipse KeyPont holder.
+#
 # Install the linter (either way):
 #   uv tool install reuse
 #   pipx install reuse
@@ -226,6 +232,7 @@ reuse:
 	    echo "  cp internal/pool/LICENSE LICENSES/Apache-2.0.txt"; \
 	    exit 1; \
 	}
+	./scripts/check-copyright.sh
 	$(REUSE) lint
 
 # ── Distribution readiness ───────────────────────────────────────────────────

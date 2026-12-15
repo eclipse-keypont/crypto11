@@ -139,18 +139,18 @@ ML-DSA keys on the token.
 | Random number generation | Via `io.Reader`                                 |
 
 Signing is done through the
-[crypto.Signer](https://golang.org/pkg/crypto/#Signer) interface and
+[crypto.Signer](https://pkg.go.dev/crypto#Signer) interface and
 decryption through
-[crypto.Decrypter](https://golang.org/pkg/crypto/#Decrypter).
+[crypto.Decrypter](https://pkg.go.dev/crypto#Decrypter).
 
-See [the documentation](https://godoc.org/github.com/eclipse-keypont/crypto11/v2) for details of various limitations,
-especially regarding symmetric crypto.
+See [the package documentation](https://pkg.go.dev/github.com/eclipse-keypont/crypto11/v2) for
+details of various limitations, especially regarding symmetric crypto.
 
 
 # Installation
 
-crypto11 requires Go 1.25 or later (see the `go` directive in `go.mod`). ML-DSA keys need Go 1.27
-or later. Install the library by running:
+crypto11 requires Go 1.24 or later — the `go` directive in `go.mod`, which CI builds on every
+push. ML-DSA keys need Go 1.27 or later. Install the library by running:
 
 > **Note on Go version policy**
 >
@@ -173,7 +173,8 @@ go get github.com/eclipse-keypont/crypto11/v2
 
 The crypto11 library needs to be configured with information about your PKCS#11 installation. This is either done
 programmatically
-(see the `Config` struct in [the documentation](https://godoc.org/github.com/eclipse-keypont/crypto11/v2)) or via a
+(see the `Config` struct in [the package
+documentation](https://pkg.go.dev/github.com/eclipse-keypont/crypto11/v2#Config)) or via a
 configuration
 file. The configuration file is a JSON representation of the `Config` struct.
 
@@ -281,9 +282,11 @@ chain reports one holder instead of one per repository. The `Copyright (c) …` 
 the [REUSE FAQ](https://reuse.software/faq/#standard-copyright) recommends.
 
 Every file that can carry a holder carries the Eclipse KeyPont one: `.go-version` through its
-`.license` sidecar, `go.sum` and `crypto11.config.json.template` through `REUSE.toml`. `make reuse`
-does not yet check that the holder is spelled one way — `pkcs11-go` has that guard in its own
-`make reuse` ([crypto11#195](https://github.com/eclipse-keypont/crypto11/issues/195)).
+`.license` sidecar, `go.sum` and `crypto11.config.json.template` through `REUSE.toml`. Both rules are
+enforced by [`scripts/check-copyright.sh`](./scripts/check-copyright.sh), which `make reuse` runs: the
+set of holders is closed, so a `©`, a re-added `Copyright (c)` prefix, a "maintainers" or "authors"
+spelling, or a renamed umbrella fails the build — and so does a file that can carry the KeyPont holder
+and does not. `reuse lint` alone sees neither: any holder satisfies it.
 
 This is not bookkeeping for its own sake: a downstream package derives its machine-readable
 `debian/copyright` (or RPM `License:` field) from these tags, and a file that arrives without one
@@ -498,17 +501,19 @@ offer to commit.
 
 DSA, DES3, PSS, and HMAC are not supported by SoftHSMv3 and those tests are automatically skipped.
 
-## Unit test on one file
+## Debugging one test
+
+There is no cross-test interference to work around: `TestMain` provisions ephemeral tokens, so a
+single test is selected with plain `go test`:
 
 ```sh
-export DEPENDENCIES="rand.go attributes.go hmac.go crypto11.go common.go keys.go rsa.go certificates.go ecdsa.go blockmode.go sessions.go aead.go dsa.go symmetric.go mlkem.go common_test.go"
-go test blockmode_test.go $DEPENDENCIES
+go test -run TestBlockMode ./...
 ```
 
-Remote debug :
+Under a debugger:
 
 ```sh
-dlv test --headless --listen=:2345 --api-version=2 --accept-multiclient blockmode_test.go $DEPENDENCIES
+dlv test --headless --listen=:2345 --api-version=2 --accept-multiclient -- -test.run TestBlockMode
 ```
 
 ## Testing with AWS CloudHSM
@@ -660,21 +665,19 @@ Beware that a lot of unit tests may fail otherwise. You must fine-tune your usec
 
 # Limitations
 
-* The [PKCS1v15DecryptOptions SessionKeyLen](https://golang.org/pkg/crypto/rsa/#PKCS1v15DecryptOptions) field
+* The [PKCS1v15DecryptOptions SessionKeyLen](https://pkg.go.dev/crypto/rsa#PKCS1v15DecryptOptions) field
   is not implemented and an error is returned if it is nonzero.
   The reason for this is that it is not possible for crypto11 to guarantee the constant-time behavior in the
   specification.
   See [issue #5](https://github.com/eclipse-keypont/crypto11/issues/5) for further discussion.
-* `SecretKey` is not a [cipher.Block](https://golang.org/pkg/crypto/cipher/#Block): each block
+* `SecretKey` is not a [cipher.Block](https://pkg.go.dev/crypto/cipher#Block): each block
   would cost a round trip to the token. CBC runs on the token through
-  [cipher.BlockMode](https://golang.org/pkg/crypto/cipher/#BlockMode) instead (`NewCBCEncrypter`,
+  [cipher.BlockMode](https://pkg.go.dev/crypto/cipher#BlockMode) instead (`NewCBCEncrypter`,
   `NewCBCDecrypter`). Prefer the `BlockModeCloser` variants (`NewCBCEncrypterCloser`,
   `NewCBCDecrypterCloser`) and call `Close()`, which `cipher.BlockMode` does not have: the plain
   variants hold a session until the garbage collector finalizes them or the `Context` is closed,
   whichever comes first.
   See [issue #6](https://github.com/eclipse-keypont/crypto11/issues/6) for further discussion.
-* Unit tests may interfere between them. You should fine tune and select the Go test file you want to run, one at a
-  time.
 
 # Verifying release artifacts
 
@@ -807,13 +810,3 @@ and scope.
 # Third-party notices
 
 [`NOTICE.md`](./NOTICE.md) lists all third-party dependency licenses and is auto-generated via `make notices` (requires [`go-licenses`](https://github.com/google/go-licenses)).
-
-# Vulnerability check
-
-```sh
-$ govulncheck ./...
-
-Scanning your code and 112 packages across 5 dependent modules for known vulnerabilities...
-
-No vulnerabilities found.
-```

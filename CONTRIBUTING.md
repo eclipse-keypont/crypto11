@@ -138,8 +138,10 @@ actually shorten the diagnosis are:
 
 ## Development environment
 
-- **Go** — the version in [`.go-version`](./.go-version) (currently 1.27.5). CI builds against it;
-  older toolchains may work but aren't tested.
+- **Go** — two versions, on purpose. The **minimum** is the `go` directive in [`go.mod`](./go.mod)
+  (currently 1.24), and CI builds and tests it on every push. The **recommended** toolchain is
+  [`.go-version`](./.go-version) (currently 1.27.5), which the `Makefile` pins for linting, scanning
+  and releases. ML-DSA needs Go 1.27 or later; on an older Go those functions do not exist.
 - **A PKCS#11 token** — optional for a first build, required for meaningful test coverage. See
   [Testing against a token](#testing-against-a-token).
 - **Linters and scanners** — optional. Each `make` target that needs one (`lint`, `govulncheck`,
