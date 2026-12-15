@@ -39,6 +39,9 @@ All notable changes to crypto11 are documented in this file. For the full commit
   files, where the MIT text needs it. Thales and Google notices are untouched: crypto11 carries work
   from before the contribution to the Eclipse Foundation and work since, and both are real holders
   (eclipse-keypont/pkcs11-go#80).
+- `.go-version` is declared in [`REUSE.toml`](./REUSE.toml) with `go.sum`, the config template and
+  `go-licenses.tpl`, so no `.license` sidecar remains: one mechanism covers every file whose own
+  tooling cannot carry a comment.
 
 - The README is a front page again, 819 → 265 lines. The depth moved into `docs/` as
   [`testing.md`](./docs/testing.md) (the harness, the `PKCS11_*`/`CRYPTO11_*` table and the
