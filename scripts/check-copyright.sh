@@ -92,7 +92,7 @@ if [ -n "$missing" ]; then
     echo "file(s) with no Eclipse KeyPont copyright notice:"
     printf '%s\n' "$missing" | sed 's/^/  /'
     echo
-    echo "add the tag, a .license sidecar, or a REUSE.toml annotation — README.md,"
+    echo "add the tag, a .license sidecar, or a REUSE.toml annotation — docs/licensing.md,"
     echo "\"Who is named, and why some headers carry two holder lines\"."
     status=1
 fi

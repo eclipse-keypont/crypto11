@@ -49,6 +49,9 @@ All notable changes to crypto11 are documented in this file. For the full commit
   its README section moved out unchanged and linked from a new Documentation table; the anchor
   references in `CONTRIBUTING.md` and `SECURITY.md` follow, and `make notices` now points its
   packaging paragraph at `docs/packaging.md` instead of a README section that no longer exists.
+  The two places in code that pointed at a README section follow: the `check-copyright.sh` failure
+  message naming "Who is named, and why some headers carry two holder lines", and the `setup_test.go`
+  comment naming the manual token setup.
 - The Makefile target table lives only in `CONTRIBUTING.md`, which had the complete one: the
   README's copy was missing `vet`, `fuzz`, `govulncheck`, `gosec` and `sbom`.
 - `docs/releasing.md` no longer lists `github.com/pkg/errors` in the SBOM's dependency graph — it was
