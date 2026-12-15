@@ -810,10 +810,3 @@ and scope.
 # Third-party notices
 
 [`NOTICE.md`](./NOTICE.md) lists all third-party dependency licenses and is auto-generated via `make notices` (requires [`go-licenses`](https://github.com/google/go-licenses)).
-
-# Vulnerability check
-
-`make govulncheck` runs the reachability-aware scan the
-[govulncheck workflow](./.github/workflows/govulncheck.yml) gates every push on. There is no
-transcript here on purpose: its package and module counts move with every dependency bump, so a
-pasted run would describe an older tree than the one you are reading.

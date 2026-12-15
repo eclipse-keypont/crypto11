@@ -49,8 +49,9 @@ All notable changes to crypto11 are documented in this file. For the full commit
   maintainer discretion" while the paragraph under it said a backport is not automatic. It is one
   statement now: v2 is the supported line, fixes ship in the next tag, a v1 backport is agreed case
   by case.
-- The README's vulnerability check no longer pastes a `govulncheck` transcript whose package and
-  module counts move with every dependency bump.
+- The README's `# Vulnerability check` section is gone. It pasted a `govulncheck` transcript that
+  described an older tree than the reader's — the package and module counts move with every
+  dependency bump — and `SECURITY.md` §Security posture already names the scans that gate a push.
 
 ## v2.0.3 — pkcs11-go v1.6.2, REUSE compliance and a Debian repack check
 
