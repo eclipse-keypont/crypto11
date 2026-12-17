@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 All notable changes to crypto11 are documented in this file. For the full commit-level history see
 [GitHub Releases](https://github.com/eclipse-keypont/crypto11/releases).
 
-## Unreleased
+## v2.0.4 — pkcs11-go v1.6.3
 
 ### Added
 
@@ -18,9 +18,6 @@ All notable changes to crypto11 are documented in this file. For the full commit
   KeyPont holder does not. `reuse lint` is satisfied by any holder, so on its own it cannot see a
   notice that drifted to `©`, that lost its tag form, or that says "maintainers" where the project says
   "Contributors" — and that phrasing is what a downstream `debian/copyright` quotes.
-
-### Added
-
 - Compiled examples in [`example_test.go`](./example_test.go): configure with `PinFunc`, generate an
   RSA key pair on the token and sign, AES-GCM through `NewGCM`, and `FindKeyPair` for the path where
   the key is provisioned out of band. They carry no `// Output:` comment, so `go test` compiles them
@@ -29,6 +26,15 @@ All notable changes to crypto11 are documented in this file. For the full commit
 
 ### Changed
 
+- `github.com/eclipse-keypont/pkcs11-go` moved to
+  [`v1.6.3`](https://github.com/eclipse-keypont/pkcs11-go/releases/tag/v1.6.3). It fixes the loader
+  reading a function list as a `CK_FUNCTION_LIST_3_2` whenever it reported 3.2 *or later*: a module
+  whose default interface was 3.3 or 4.0 had every call, the common 2.x entry points included, sent
+  through a layout nothing guarantees starts with the 3.2 one. A list is now used as 3.2 only when it
+  reports exactly 3.2, `C_GetInterfaceList` is tried after `C_GetInterface("PKCS 11", {3, 2})` and the
+  default interface, and a module offering only a newer interface reports `SupportsV32() == false`.
+  No Go API change for crypto11: the `cryptoki` and `p11` packages are unchanged. `NOTICE.md` is
+  regenerated because its licence URL embeds the module version.
 - One copyright holder, worded one way: `2026 The Eclipse Foundation KeyPont project maintainers` →
   `2026 Contributors to the Eclipse KeyPont project`, across 110 SPDX tags, `LICENSE`,
   `LICENSES/MIT.txt`, the `REUSE.toml` annotations, the `debian/copyright` sample in the README and
